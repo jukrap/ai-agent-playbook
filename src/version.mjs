@@ -9,5 +9,3 @@ if (typeof packageJson.version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]
 }
 
 export const PACKAGE_VERSION = packageJson.version;
-export const PACKAGE_SPECIFIER = `ai-agent-playbook@${PACKAGE_VERSION}`;
-export const PACKAGE_USER_AGENT = `ai-agent-playbook/${PACKAGE_VERSION}`;

@@ -15,13 +15,14 @@
 - When no architecture is documented, inspect the current structure and dependencies. For new work, choose a proportionate structure within the authorized scope and record decisions that later work must preserve.
 - Before changing a boundary, identify affected callers, data ownership, compatibility, and verification. Keep temporary exceptions and their removal conditions explicit.
 - Keep architectural detail in the project's existing specification or decision document. Link it here only when that document exists; do not duplicate the whole design in root instructions.
-- Use the existing record entrypoint, such as CURRENT.md, to find the active objective, evidence, and next action. Read relevant links rather than every historical record.
+- When earlier decisions matter, start with the project's current record (usually `.ai-agent-playbook/CURRENT.md`). Follow relevant links and check the decision against the actual work.
 
 ## Records and collaboration
 
-- Record meaningful milestones, decisions, important findings, blockers, and handoffs in the existing project records. Routine edits and every response do not require a new log.
+- Record meaningful changes in goals, decisions, evidence, blockers and handoffs. For questions or unchanged work, leave records alone unless asked to write.
+- Save supporting evidence first. Before updating CURRENT.md, reread it and preserve other edits. Resolve conflicting claims before replacing a decision. Keep superseded explanations in the history.
 - Keep CURRENT.md short and actionable. Keep current reusable rules, terms, and contracts in topic knowledge with applicable repositories, sources, confirmation dates, and confirmed or assumed status. Keep the background, reasoning, changes, exact verification, and remaining work in detailed dated worklogs; use monthly folders for new logs where the project follows that layout.
-- Preserve existing records, local-only rules, and ownership. Link older member-local records as separate sources; do not move them or promote historical claims to current facts automatically. Global references are optional task-relevant material, not a mandatory reading chain.
+- Preserve existing records, local-only rules, and ownership. Link older member-local records as separate sources; do not move them or promote historical claims to current facts automatically.
 - Give independent contributors bounded ownership and evidence. Keep one owner for shared current-state documents and separate draft files for parallel record work. Review a DRAFT's source paths, numbers, commands, URLs, decisions, and unknowns before incorporating it. Role instructions do not enforce a filesystem boundary.
 
 ## Verification and delivery

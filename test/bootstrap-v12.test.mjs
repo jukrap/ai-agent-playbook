@@ -6,8 +6,9 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { bootstrapProject, planBootstrapProject, applyBootstrapPlan, recoverBootstrap } from '../src/bootstrap.mjs';
-import { treeSnapshot, sha256 } from '../src/fs-safety.mjs';
+import { bootstrapProject, planBootstrapProject, describeBootstrapPlan, applyBootstrapPlan, recoverBootstrap } from '../src/bootstrap.mjs';
+import { sha256 } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 
 const exec = promisify(execFile);
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -147,7 +148,46 @@ test('modified or unmanaged metadata is preserved with an explicit persistence w
   assert.match(await contents(path.join(f.pb, 'worklogs/README.md')), /작업 기록/);
 });
 
+test('partial setup reuses saved record choices and refuses a contradictory workspace downgrade', async (t) => {
+  const f = await fixture(t);
+  await bootstrapProject({ ...f.options, kind: 'workspace', repositories: [], lang: 'ko', records: 'standard' });
+  const before = await treeSnapshot(f.root);
+  for (const dryRun of [true, false]) {
+    await assert.rejects(bootstrapProject({ ...f.options, kind: 'single', dryRun }), /existing workspace.*--kind workspace/);
+  }
+  const plan = await planBootstrapProject({ ...f.options, agents: 'link', lang: undefined, records: undefined, kind: undefined });
+  const preview = describeBootstrapPlan(plan);
+  assert.deepEqual(preview.selection, { lang: 'ko', records: 'standard', kind: 'workspace', agents: 'link', exclude: 'none' });
+  assert.deepEqual(preview.operations, ['AGENTS.md']);
+  assert.deepEqual(await treeSnapshot(f.root), before);
+  await applyBootstrapPlan(plan);
+  assert.match(await contents(path.join(f.target, 'AGENTS.md')), /근거를 먼저/);
+  assert.equal((await bootstrapProject(f.options)).writes, false);
+});
+
+test('legacy entrypoint refusal points to a separate preview without writing', async (t) => {
+  const f = await fixture(t);
+  await mkdir(f.pb);
+  await writeFile(path.join(f.pb, 'START_HERE.md'), 'Earlier decisions\n');
+  const before = await treeSnapshot(f.root);
+  for (const lang of ['en', 'ko']) {
+    await assert.rejects(bootstrapProject({ ...f.options, lang }), /START_HERE\.md.*aapb migrate --json.*CURRENT\.md/);
+  }
+  assert.deepEqual(await treeSnapshot(f.root), before);
+});
+
+test('a workspace registered during review invalidates an earlier single-project plan', async (t) => {
+  const f = await fixture(t);
+  await bootstrapProject(f.options);
+  const plan = await planBootstrapProject({ ...f.options, kind: 'single', agents: 'link' });
+  await writeFile(path.join(f.pb, 'workspace.json'), '{"schemaVersion":1,"repositories":[]}\n');
+  const before = await treeSnapshot(f.root);
+  await assert.rejects(applyBootstrapPlan(plan), { code: 'aapb.bootstrap-concurrent-edit' });
+  assert.deepEqual(await treeSnapshot(f.root), before);
+});
+
 test('owned legacy metadata updates retain array ownership and unrelated marker entries', async (t) => {
+  const { runBootstrapSetup } = await import('../src/bootstrap-wizard.mjs');
   const f = await fixture(t), legacy = path.join(f.target, '.ai-playbook'); await mkdir(legacy);
   const original = '{"schemaVersion":1,"layoutKind":"structured","lang":"en","custom":"preserve"}\n';
   const oldMarker = { schemaVersion: 1, source: 'ai-agent-playbook', custom: { keep: true }, files: [
@@ -157,7 +197,16 @@ test('owned legacy metadata updates retain array ownership and unrelated marker 
   await writeFile(path.join(legacy, 'manifest.json'), original);
   await writeFile(path.join(legacy, '.ai-agent-playbook-install.json'), JSON.stringify(oldMarker));
   await writeFile(path.join(legacy, 'CURRENT.md'), 'Keep this current state\n');
-  await bootstrapProject({ ...f.options, lang: 'ko' });
+  const answers = { lang: 'ko', kind: 'single', records: 'standard', agents: 'preserve', exclude: 'none', review: 'yes' };
+  const setup = await runBootstrapSetup(f.options, { interactive: true, ask: ({ id }) => answers[id] });
+  assert.ok(setup.warnings.some((message) => /Structured layout preserved.*aapb migrate --json/.test(message)));
+  assert.match(await contents(path.join(legacy, 'worklogs/README.md')), /작업 기록/);
+  assert.equal(await contents(path.join(legacy, 'CURRENT.md')), 'Keep this current state\n');
+  const before = await treeSnapshot(f.root);
+  const repeated = await runBootstrapSetup(f.options, { yes: true });
+  assert.equal(repeated.writes, false);
+  assert.ok(repeated.warnings.some((message) => /Structured layout preserved.*aapb migrate --json/.test(message)));
+  assert.deepEqual(await treeSnapshot(f.root), before);
   const bytes = await readFile(path.join(legacy, 'manifest.json'));
   const marker = JSON.parse(await contents(path.join(legacy, '.ai-agent-playbook-install.json')));
   assert.ok(Array.isArray(marker.files)); assert.deepEqual(marker.files[1], oldMarker.files[1]); assert.deepEqual(marker.custom, oldMarker.custom);
@@ -196,6 +245,53 @@ test('legacy playbook and ownership array are preserved when standard guides and
   const before = await treeSnapshot(f.root);
   assert.equal((await bootstrapProject({ ...f.options, records: 'standard', agents: 'link' })).applied, false);
   assert.deepEqual(await treeSnapshot(f.root), before);
+});
+
+for (const lang of ['en', 'ko']) test(`AGENTS link adds one ${lang} continuity rule without changing existing bytes`, async (t) => {
+  const f = await fixture(t), file = path.join(f.target, 'AGENTS.md');
+  const original = '\uFEFF# Project\r\n[Other document](notes/CURRENT.md)';
+  await writeFile(file, original);
+  const options = { ...f.options, lang, agents: 'link' };
+  const preview = await bootstrapProject({ ...options, dryRun: true });
+  assert.ok(preview.operations.includes('AGENTS.md'));
+  assert.equal(await contents(file), original);
+  const result = await bootstrapProject(options);
+  assert.equal(result.agentsPreserved, false);
+  const text = await contents(file);
+  assert.ok(text.startsWith(original + '\r\n\r\n<!-- aapb:records:start -->\r\n'));
+  assert.ok(text.endsWith('\r\n<!-- aapb:records:end -->\r\n'));
+  assert.equal(text.split(`](${pbName}/CURRENT.md)`).length, 2);
+  assert.match(text, lang === 'ko' ? /달라졌을 때만.*근거를 먼저.*기존 편집.*질문.*요청 없이/ :
+    /Write only when.*evidence first.*other edits.*question.*unless asked/);
+  const second = await bootstrapProject(options);
+  assert.equal(second.applied, false);
+  assert.deepEqual(second.warnings, []);
+  assert.equal(await contents(file), text);
+});
+
+test('AGENTS link preserves manual instructions and warns about ambiguous blocks or stale paths', async (t) => {
+  const f = await fixture(t), file = path.join(f.target, 'AGENTS.md');
+  const options = { ...f.options, agents: 'link' };
+  const start = '<!-- aapb:records:start -->', end = '<!-- aapb:records:end -->';
+  const link = `[state](${pbName}/CURRENT.md)`, block = `${start}\n${link}\n${end}`;
+  await bootstrapProject(f.options);
+  for (const [text, warn] of [
+    [link, false], [`[state](./${pbName}/CURRENT.md#decision)`, false], [block, false],
+    [start, true], [end, true], [`${end}\n${link}\n${start}`, true],
+    [`${start}\n${end}\n${link}`, true], [`${block}\n${block}`, true], [`${link}\n${link}`, true],
+    ['[Legacy state](.ai-playbook/CURRENT.md)', true], ['[Legacy state](ai-playbook/START_HERE.md)', true],
+    [`${start}\n[old](${pbName}/START_HERE.md)\n${end}`, true]
+  ]) {
+    await writeFile(file, text);
+    const result = await bootstrapProject(options);
+    assert.equal(result.applied, false, text);
+    assert.equal(result.agentsPreserved, true);
+    assert.deepEqual(result.operations, []);
+    assert.equal(result.warnings.some((line) => line.startsWith('AGENTS.md records guidance') && line.includes(`${pbName}/CURRENT.md`)), warn, text);
+    assert.equal(await contents(file), text);
+  }
+  const preserved = await bootstrapProject({ ...options, agents: 'preserve' });
+  assert.deepEqual(preserved.warnings, []);
 });
 
 test('local and shared exclusions actually ignore records while preserving unowned lines', async (t) => {
@@ -250,6 +346,23 @@ test('linked worktree uses git-path info/exclude and leaves the index unchanged'
   assert.equal(await ignored(linked, `${pbName}/CURRENT.md`), true);
   assert.deepEqual(await readFile(index), before);
   assert.ok(output.warnings.some((warning) => /linked worktrees/.test(warning)));
+});
+
+test('a linked worktree shares local exclusion rules but never imports private handoff content', async (t) => {
+  const f = await fixture(t, true), linked = path.join(f.root, 'review');
+  await git(f.target, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '--allow-empty', '-m', 'fixture');
+  await bootstrapProject({ ...f.options, exclude: 'local' });
+  const original = path.join(f.pb, 'CURRENT.md');
+  await writeFile(original, 'Private handoff in the original tree.\n');
+  await git(f.target, 'worktree', 'add', '--quiet', '--detach', linked);
+  const copy = path.join(linked, pbName, 'CURRENT.md');
+  await absent(copy);
+  assert.equal(await ignored(linked, pbName + '/CURRENT.md'), true);
+  await bootstrapProject({ target: linked, repoRoot, records: 'minimal' });
+  assert.equal(await contents(copy), await contents(path.join(repoRoot, 'templates/project-playbook/CURRENT.md')));
+  await writeFile(copy, 'Review only. No release approval.\n');
+  assert.equal(await contents(original), 'Private handoff in the original tree.\n');
+  assert.equal(await git(linked, 'status', '--porcelain'), '');
 });
 
 test('global mode respects configured excludesFile, backs it up and reports effects across repositories', async (t) => {
@@ -372,6 +485,22 @@ test('linked exclusion parent and overlapping Git metadata are rejected before r
   assert.deepEqual(await readdir(outside), []);
 });
 
+test('an omitted Git policy warns about exposed records without changing any ignore file', async (t) => {
+  const f = await fixture(t, true);
+  const before = await treeSnapshot(f.root);
+  const preview = await bootstrapProject({ ...f.options, lang: 'ko', dryRun: true });
+  assert.ok(preview.warnings.some((message) => /No Git exclusion.*--exclude local --dry-run/.test(message)));
+  assert.deepEqual(await treeSnapshot(f.root), before);
+  const applied = await bootstrapProject({ ...f.options, lang: 'ko' });
+  assert.deepEqual(applied.warnings, preview.warnings);
+  assert.equal(await ignored(f.target, pbName + '/CURRENT.md'), false);
+  assert.deepEqual((await bootstrapProject(f.options)).warnings, preview.warnings);
+  await bootstrapProject({ ...f.options, exclude: 'local' });
+  const after = await treeSnapshot(f.root);
+  assert.deepEqual((await bootstrapProject(f.options)).warnings, []);
+  assert.deepEqual(await treeSnapshot(f.root), after);
+});
+
 test('tracked records trigger a warning while their index entries stay byte-identical', async (t) => {
   const f = await fixture(t, true);
   await bootstrapProject(f.options);
@@ -379,6 +508,7 @@ test('tracked records trigger a warning while their index entries stay byte-iden
   const file = path.join(f.target, '.git/index'), before = await readFile(file);
   const output = await bootstrapProject({ ...f.options, exclude: 'shared' });
   assert.ok(output.warnings.some((warning) => /1 tracked playbook/.test(warning)));
+  assert.ok((await bootstrapProject(f.options)).warnings.some((warning) => /1 tracked playbook/.test(warning)));
   assert.deepEqual(await readFile(file), before);
 });
 

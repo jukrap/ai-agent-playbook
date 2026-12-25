@@ -1,56 +1,55 @@
 # Maintenance
 
-Before editing, inspect relevant instructions, the current branch, and dirty changes. Read current behavior from code and intended behavior from specifications. Preserve unrelated work. English is the functional source of truth; update Korean coverage in the same change.
+Before editing, check the project instructions, repository root, branch and working changes. Preserve unrelated work. Read code to establish current behavior and accepted specifications to establish intent. Update the Korean reading copies in the same change as the English source.
 
 ## Preserve the purpose of each document
 
-Keep SKILL.md entrypoints concise and trigger-focused. Keep human guides complete enough for their readers. Shortening a skill or reducing bootstrap files is not permission to remove README branding, language navigation, beginner instructions, worked examples, or recovery guidance.
+Before a major rewrite, follow the old paths a beginner, returning user and maintainer would take. Retain README branding and language navigation, beginner instructions, worked examples and recovery guidance. Update or link each topic from its former entrypoint. Explain retired features in [migration](migration.md) and [lifecycle](lifecycle.md) guidance. Keep old commands out of the current setup path.
 
-Before a major documentation rewrite, compare the previous structure and reader journeys. Account for important sections: retain them, update them for current behavior, or move them behind a clear link. Explicitly identify retired features instead of leaving old commands runnable-looking or deleting their recovery explanation.
-
-English and Korean should agree on commands, limits, behavior, and verification claims. Their taglines, explanation order, language selectors, and emphasis can differ intentionally. Review Korean for understandable prose, not just source-file coverage.
-
-For copyable instructions, review the rules themselves as well as Markdown links: code-font filenames, reading order, retired commands, and architecture assumptions can be wrong even when link checks pass. Compare removed rules with their replacements and preserve useful contracts in a discoverable reference. Personal templates need enough detail for their purpose; skill brevity is not their length limit.
+Check the rules in copyable instructions, including reading order, file paths in code spans and assumptions about the agent. A relative link can resolve while the procedure it describes is wrong. Compare commands, limits, results and uncertainty in both languages. Follow the [translation policy](translation-policy.md) and read Korean prose for clarity.
 
 ## Content placement
 
-Installable SKILL.md files belong under `skills/<category>/<name>`. Frontmatter contains only `name` and a trigger-focused `description` beginning with `Use when`. Put longer selected detail in local references; the root reference library is optional, not an automatic reading list.
+- Keep root policies for other projects in `templates/agents`, current-state templates in `templates/project-playbook` and [worked examples](../examples/continuity/README.md) in `examples/`.
+- Use a fictional project to demonstrate how a new observation changes a decision. Do not copy private records, installation data, raw logs or backup files into public examples.
+- Keep project work in the existing local record location. Save evidence before updating CURRENT.md. Do not create a duplicate history or add private paths to tracked instructions.
 
-Project-copyable policies belong in `templates/agents`; records belong in `templates/project-playbook`. Do not require deleted template files or retired skill names in copyable instructions. Sync installed skills only from the intended repository. See [Classification](classification.md).
+## Version history
+
+When changing the version in `package.json`, add `docs/versions/<version>.md` and `translations/ko/docs/versions/<version>.ko.md`. Put the exact version in both page titles. Link each page and its [version index](versions/README.md) in both directions.
+
+Summarize user-visible changes in the [changelog](../CHANGELOG.md). On the version page explain who needs to act, how to check the installed version and how to recover. Mark an unpublished candidate clearly. Keep older guidance tied to the version it describes.
+
+Run `npm run validate:versions` to check the current version, page pairs and index links. Run `npm run validate:archive` to check that the same guides ship in the package. Both run under `npm run validate:all`.
 
 ## Verification after a coherent change
 
-For substantive integrated changes, run the repository checks:
+In a fresh checkout, run `npm ci --ignore-scripts --no-audit --no-fund` to install the locked development dependencies. This replaces the checkout's dependency directory. Commit deliberate dependency or version updates in `package.json` and `package-lock.json` together. For integrated changes on Windows, run these checks.
 
 ```powershell
 npm run check
 npm run typecheck
 npm test
-npm run validate:python
 npm run validate:all
 .\scripts\validate-skills.ps1
 .\scripts\validate-translations.ps1
 .\scripts\sync-skills.ps1 -WhatIf
-.\install.ps1 -SkipValidation -WhatIf
-.\update.ps1 -SkipValidation -WhatIf
 ```
 
-Do not rerun the full suite after every paragraph. Use affected checks for further documentation-only edits; rerun behavioral checks when new behavior, failures, or unresolved concerns warrant them. Select a profile when actually syncing. Preview legacy migration separately.
+The npm checks also run on Linux. The PowerShell skill helpers guard against reintroducing retired content and confirm that no synchronization takes place. AAPB 2 does not install, update or remove existing 1.x skills. Preserve the old installation if you need to inspect it.
 
-For human documentation, also follow the beginner path in an isolated folder, run changed command examples, compare English/Korean literals and meaning, and inspect links and presentation. Translation coverage and valid links do not prove a guide is understandable or preserves intent.
+Use focused checks for follow-up documentation edits. Repeat behavioral tests when behavior changes, a check fails or an assumption remains unverified. Run the [beginner walkthrough](quick-start.md) and changed examples in an isolated folder. Review command output and presentation in both languages.
+
+When changing records or setup, include existing editable files, registered workspace members, path limits, interrupted writes and conflicting edits. Preview [migration](migration.md) separately. On disposable copies, check that unchanged files survive byte for byte and that rollback refuses to overwrite later edits. Keep Markdown and JSON in LF as declared by `.gitattributes`. Never adjust ownership hashes or normalize user files to hide a mismatch.
 
 ## Package and public artifacts
 
-Keep Node ESM, the `ai-agent-playbook` package and primary executable, and the compatible `aapb` alias. Both executables use the same implementation. Verify meaningful behavior boundaries such as ownership, path limits, migration, and recovery. Python prerelease metadata maps npm `next.N` to PEP 440 `devN`.
+Keep Node ESM, the `ai-agent-playbook` package and primary executable, and the `aapb` alias. Both commands share one entrypoint. Test core record operations without third-party runtime packages. In a separate installation, supply the optional peers `@modelcontextprotocol/sdk` and `zod` and exercise the [MCP server](mcp-permission-model.md) over stdio. Development dependencies in the checkout can mask a missing package.
 
-Inspect the actual npm archive, not only the checkout. Include linked human guides, examples, and README images. Check Markdown links and HTML `src`/`href`, including language-specific relative paths. Verify code-font paths and commands separately; a Markdown link checker does not catch nonexistent paths mentioned in prose.
-
-Skill ownership and update checks compare exact file bytes. Keep Markdown and JSON references in LF as declared by `.gitattributes`, so a Windows checkout does not make an unchanged installation appear outdated. The checkout regression exercises both `core.autocrlf` values. Do not normalize installed user files or loosen ownership hashes to hide a mismatch.
-
-Keep private paths, credentials, raw logs, local project records, backups, and test installations out of public artifacts. Do not weaken hygiene or translation checks to hide findings. Preserve versioned verification evidence and distinguish historical checks from checks for the current archive.
+Inspect the actual npm archive with the [local package walkthrough](demo.md). Check the file list, linked guides, localized examples, images, Markdown links and HTML `src` and `href` paths. Keep private records, credentials, raw logs, backups, test installs and retired engines out of the archive. Investigate failures before changing validation rules. Preserve version-specific evidence and report what was tested on the current candidate.
 
 ## Git and release records
 
-Use Korean or the user's working language with Conventional Commit type/scope. For substantive changes include a concise body and actual verification. Stage explicit related paths, inspect the staged diff, and respect hooks. Keep work milestones in the project's approved local records.
+Use Conventional Commits with type and scope in the user's working language. For substantive changes include the purpose, behavior, limits and actual verification. Stage only related paths, review the staged diff and respect hooks.
 
-A commit, push, PR, merge, npm publication, and local installation are different actions; follow the user's authorization and report only completed actions. See [Publishing checklist](publishing-checklist.md).
+Treat a commit, push, PR, merge, npm publication and local installation as distinct actions. Follow the user's authorization for each and report the actual outcome. See the [publishing checklist](publishing-checklist.md).

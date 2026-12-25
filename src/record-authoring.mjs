@@ -13,7 +13,7 @@ const MAX_SCAN_BYTES = 8_000_000;
 const MAX_DEPTH = 16;
 const MAX_LITERAL_CHARS = 500;
 const REPO_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'cache', 'tmp', 'summaries', 'summary']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'cache', 'tmp', 'objects', 'summaries', 'summary']);
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const report = (kind, extra) => ({ schemaVersion: '2', kind, ok: true, writes: false, ...extra });
 
@@ -124,7 +124,8 @@ async function directoryPath(context, relative) {
   return file;
 }
 
-async function worklogDirectory(context, manifest) {
+// Authoring and focused searches must pick the same destination, including legacy layouts.
+export async function worklogDirectory(context, manifest = undefined) {
   const configured = await configuredWorklogs(context, manifest);
   if (configured) return configured;
   const legacy = await directoryPath(context, 'workflows/worklogs');

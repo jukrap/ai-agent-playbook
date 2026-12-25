@@ -1,14 +1,14 @@
 # Publishing checklist
 
-Node and Python release metadata must agree; npm `next.N` prereleases map to Python `devN`. A version in source is not proof of registry publication. Test the exact archive before publishing and install the registry copy afterward.
+The source version, tested archive and published npm tag are separate facts. Record each with its evidence. Test the exact archive before publishing and install the registry copy afterward.
 
 ## Prepare the release candidate
 
 1. Inspect the branch, dirty state, intended diff, and preserved user changes.
-2. Align `package.json`, `src/version.mjs`, Python metadata/module version, changelog, and version-specific guidance. The current stable source is `1.3.0`; use `latest` for its authorized publication. A `-next.N` candidate uses `next`. Inspect actual registry tags separately; changing source metadata does not publish a package.
-3. Run the required [maintenance checks](maintenance.md), including behavior, translation, public-document, and wrapper previews.
+2. Confirm that `src/version.mjs` reads the version in `package.json`. Add the candidate to both [version indexes](versions/README.md). Align the changelog, migration guidance, CLI output and release notes. Inspect registry tags separately.
+3. Run the [maintenance checks](maintenance.md), including behavior, translation, public documentation and archive validation. Record which operating systems and Node versions passed.
 4. Follow the beginner walkthrough and changed command examples in isolated folders. Review both README presentations and Korean clarity.
-5. Inspect the archive file list for runtime files, selected skills, references, linked guides, examples, and images. Exclude private records, backups, raw logs, test installs, and retired executable modules.
+5. Inspect the archive for the CLI, migration code, templates, linked guides, examples and images. Exclude private records, backups, raw logs, test installs, retired skills, reference libraries and engines.
 
 ## Pack and install before publishing
 
@@ -20,25 +20,27 @@ node "<demo-prefix>/node_modules/ai-agent-playbook/bin/aapb.mjs" --version
 node "<demo-prefix>/node_modules/ai-agent-playbook/bin/aapb.mjs" --help
 ```
 
-Use a fresh prefix and record the archive checksum. Test the CLI from that installed archive, not accidentally from a source checkout or global command. Verify record reads, scoped skills, applicable migration/rollback, and an actual MCP stdio session. Existing project demonstrations should preserve original records; apply/rollback can use copies. See [Demo](demo.md).
+Use a fresh prefix outside the source tree and record the archive checksum. Check both executable names in the installed package. Test without optional peers first. Create records in a disposable folder, read CURRENT.md, compare ordinary and scoped search, and run validation. Confirm that MCP reports how to enable it when dependencies are missing. Preview [migration](migration.md) and test apply and rollback on separate copies, including a later user edit.
 
-Check relative Markdown links and HTML image/link attributes inside the archive. Inspect expected file paths in prose as well. A README image present in Git can still be missing from npm if the file allowlist excludes it.
+In another fresh prefix, install the same archive with the optional peers `@modelcontextprotocol/sdk` and `zod` at compatible versions. Use a real stdio client to list and call all four [record tools](mcp-permission-model.md). Confirm that project files stay unchanged. See the [local package walkthrough](demo.md).
+
+From the installed package, open `docs/versions/README.md` and `translations/ko/docs/versions/README.ko.md`. Follow each link to the candidate and compare its version with `--version`. Check relative Markdown links, HTML image/link attributes and paths in prose. A README image present in Git can still be missing from npm if the file allowlist excludes it.
 
 ## Publication and verification
 
-Only after the exact candidate and publication are authorized, publish the tested archive. A prerelease uses the `next` tag; stable `latest` is a separate promotion decision.
+Publish only the exact archive approved for release. A prerelease uses the `next` tag. Stable promotion to `latest` requires a separate decision.
 
 ```powershell
 npm publish "<verified-archive.tgz>" --tag next --dry-run
 ```
 
-The command above previews a prerelease publication; choose `latest` only for an explicitly approved stable archive. It does not prove registry authentication, permissions, successful upload, or public availability. An actual publish removes `--dry-run`; do not perform it merely because packaging succeeded.
+This preview does not prove registry authentication, permissions, successful upload or public availability. Remove `--dry-run` only for an authorized publication. Use `latest` only for an explicitly approved stable archive.
 
-After intentional publication, inspect the exact registry version and tag, install that version into a fresh prefix, and repeat the entrypoint smoke checks. Record publication, Git push/PR/merge, and local installation separately. Package installation must not activate skills, MCP, or hooks automatically.
+After intentional publication, inspect the exact registry version and tag, install that version into a fresh prefix, and repeat the entrypoint smoke checks. Record publication, Git push/PR/merge, and local installation separately. Installation must leave existing records, host settings and 1.x skills untouched.
 
 ## GitHub release from the same artifact
 
-After the release changes are merged, identify the verified source commit. Use the same archive and checksum file for GitHub and npm. Adapt these placeholders to the verified artifacts:
+After the release changes are merged, identify the verified source commit. Use the same archive and checksum file for GitHub and npm. Replace the placeholders in the command with the verified artifact names and commit.
 
 ```sh
 gh release create "<release-tag>" "<verified-archive.tgz>" "<checksum-file>" --target "<verified-commit>" --title "AI Agent Playbook <version>" --notes-file "<release-notes.md>" --prerelease
@@ -46,10 +48,10 @@ gh release create "<release-tag>" "<verified-archive.tgz>" "<checksum-file>" --t
 
 Use the candidate tag and version for this prerelease example. Remove `--prerelease` and select `--latest` only for an approved stable release.
 
-The explicit target binds an absent tag to that commit. If the tag already exists, inspect its target before proceeding; do not move an existing release tag. Check both publication results separately. See [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create) and [npm publication](https://docs.npmjs.com/cli/v10/commands/npm-publish/).
+The explicit target binds an absent tag to that commit. If the tag already exists, inspect its target before proceeding. Keep the existing tag in place. Check both publication results separately. See [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create) and [npm publication](https://docs.npmjs.com/cli/v10/commands/npm-publish/).
 
 ## Recovery and release notes
 
-Keep the previous global package separately from a source tag when their versions differ. Preserve skill transaction directories and record-layout archives. Recovery order and hash-conflict handling are in [Lifecycle](lifecycle.md).
+Record the previous installed version separately from the source tag. Preserve earlier skill backups and record archives. Use [Lifecycle](lifecycle.md) to change the installed version and [Migration](migration.md) for record recovery. Reinstalling a package does not undo a document edit.
 
-Release notes should explain changed commands and tool names, retired behavior and pinned recovery, affected installation/record paths, completed checks, and remaining limits. Do not publish private evidence or imply that mocked remote tests prove live writes. Keep English and Korean release-facing guidance aligned.
+Release notes should explain changed commands and tool names, retired behavior and pinned recovery, affected paths, completed checks and remaining limits. Keep private evidence local. Keep English and Korean release guidance aligned.

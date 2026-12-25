@@ -12,16 +12,23 @@ AAPB는 보통 짧은 상태 요약이나 크기가 제한된 문서 일부를 �
 | 긴 문서를 다루려 함 | 줄 범위를 지정하거나 반환된 커서로 이어 읽기 |
 | 기록이나 문제가 많음 | `pageSize` / `maxResults`로 항목 단위 페이지 조회 |
 
-서버는 현재 대화에 남은 토큰을 알 수 없습니다. 호출하는 쪽에서 작업과 결과를 보고 크기를 정합니다. 더 큰 본문을 요청할 수는 있지만, 매번 최대 크기로 요청하면 불필요한 내용도 늘어납니다.
+아래 필드를 보려면 `--json`을 붙이세요. 커서는 다음 부분을 받아 올 때 쓰는 값입니다. 첫 응답에 내용이 다 담긴 경우에는 필요하지 않습니다. AAPB는 대화에 남은 토큰 수를 알 수 없습니다.
+
+| 요청 | 다음 값을 찾을 곳 | 이어서 요청할 때 |
+| --- | --- | --- |
+| `records read` | `nextCursor` | 프로젝트, 출처, 경로를 유지하고 처음 지정한 줄 범위는 뺍니다. |
+| `status`, `validate`, `search`의 상세 목록과 `worklog list` | `page.nextCursor` | 프로젝트, 출처, 보기 방식, 검색어, 검색 범위와 적용한 필터를 유지합니다. |
 
 ## CLI에서 문서 이어 읽기
+
+`<project>`를 실제 프로젝트 경로로 바꾸고 첫 명령만 실행하세요. `nextCursor`가 `null`이면 모두 읽은 것입니다. 값이 있을 때만 둘째 명령에 복사하세요.
 
 ```sh
 ai-agent-playbook records read "<project>" --path CURRENT.md --max-chars 700 --json
 ai-agent-playbook records read "<project>" --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --json
 ```
 
-`<nextCursor>`는 첫 결과의 실제 `nextCursor` 값으로 바꿉니다. `truncated`가 false이고 다음 커서가 없을 때까지 반복합니다. 다음 요청의 크기는 달라도 됩니다. 원문을 재구성하려면 각 결과의 `content`를 구분자 없이 순서대로 붙입니다.
+`truncated`가 `false`이고 다음 커서가 없을 때까지 반복하세요. 요청 사이에 글자 수 한도는 바꿔도 됩니다. `content` 값을 줄바꿈이나 구분자 없이 이어 붙이면 원문을 복원할 수 있습니다.
 
 처음부터 일부 줄만 읽으려면 `--start-line 10 --end-line 40`을 사용합니다. 이어 읽을 때는 같은 경로와 커서만 넘기고 줄 옵션은 빼세요. 선택한 범위는 커서가 이미 기억합니다.
 
@@ -36,7 +43,19 @@ ai-agent-playbook records search "<project>" --query "API decision" --max-result
 
 목록의 다음 커서는 `page.nextCursor`에 있습니다. 같은 보기를 유지하고, 검색은 검색어와 경로·저장소·월·종류 필터도 다시 넘깁니다. `--record-source`를 유지하세요. `worklog list`도 `page.nextCursor`를 반환하며 저장소, 주제, 월과 출처를 반복합니다. 상태는 `summary`, `records`, `warnings`, `repositories`, 검증은 `issues`(기본값), `summary`, `warnings`, 검색은 `results`(기본값), `warnings`를 제공합니다.
 
-각 페이지에는 검사한 범위의 총수와 검사 완료 여부가 남습니다. 현재 페이지에 새로운 문제가 없더라도 실패한 검증이 성공으로 바뀌지는 않습니다. 반환된 페이지를 모두 읽었다고 원래 건너뛴 범위까지 검사한 것은 아닙니다.
+`page.returned`는 이번에 받은 항목 수, `page.totalItems`는 전체 결과 수입니다. `scan.complete: false`이면 검사하지 못한 부분이 있습니다. 마지막 페이지까지 읽어도 누락은 남습니다. 경고를 확인하거나 검색 범위를 좁히세요. 검증 실패는 다음 페이지에서도 유지됩니다.
+
+### 검색 대상 확인하기
+
+`records search --scope working`을 실행하거나 `aapb_search`에 `"scope":"working"`을 지정하면 응답 최상위에 두 필드가 추가됩니다. 예를 들어 기본 작업 일지 폴더를 쓰는 프로젝트에서는 검색 결과와 함께 다음 값이 반환됩니다.
+
+```json
+{"scope":"working","roots":["CURRENT.md","knowledge","worklogs"]}
+```
+
+선택한 기록 출처에서 루트의 `CURRENT.md`와 `knowledge` 아래의 기록, 작업 일지 폴더 **한 곳**을 검색합니다. 일지 경로는 `manifest.recordPaths.worklogs` 설정을 우선합니다. 설정이 없으면 기존 `workflows/worklogs`를 쓰고, 이 폴더도 없으면 `worklogs`를 씁니다. 설정한 경로가 검색 범위와 충돌하거나 안전하지 않으면 오류가 납니다. 실제 파일이 없어도 검색 대상으로 정한 경로는 응답에 표시됩니다.
+
+다음 페이지를 요청할 때도 같은 범위를 지정하세요. 범위 옵션을 추가하거나 빼면 처음부터 다시 검색합니다. 검색 완료 표시는 선택한 범위에만 적용됩니다. 찾은 결정이 지금도 유효한지는 원문에서 확인하세요. 보관 기록까지 포함해 기록 출처 전체의 링크를 검사하려면 별도로 `records validate`나 `aapb_validate`를 실행하세요.
 
 ## MCP에서 같은 요청하기
 
@@ -52,7 +71,7 @@ ai-agent-playbook records search "<project>" --query "API decision" --max-result
 {"path":"CURRENT.md","cursor":"<nextCursor>","maxChars":2000}
 ```
 
-MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`처럼 쓰고, CLI 옵션은 하이픈으로 구분합니다. 다른 공개 도구는 `aapb_status`, `aapb_search`, `aapb_validate`입니다. 이전 사전 릴리스의 `playbook_*` 이름은 더 이상 표시하지 않습니다.
+MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`처럼 쓰고, CLI 옵션은 하이픈으로 구분합니다. 다른 공개 도구는 `aapb_status`, `aapb_search`, `aapb_validate`입니다.
 
 ## 원문 보존과 편집 후 커서
 
@@ -70,11 +89,12 @@ MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `rec
 | MCP 결과 전체 | UTF-8 기준 256 KiB | 텍스트·구조화 표현과 부가 정보 포함, JSON-RPC 봉투 제외 |
 | 파일 하나 | 500,000바이트 | 읽을 수 있는 기록 파일의 크기 |
 | 탐색 | 2,000개 항목 | 파일시스템을 살펴보는 범위 |
-| 텍스트 검사 | 요청당 32 MB | 합산 검사 크기 |
+| 기록 검색과 검증 | 요청당 32,000,000바이트 | 검사하는 텍스트 합계 |
+| `worklog list` | 요청당 8,000,000바이트 | 파일 앞부분은 하나당 최대 16,384바이트, 폴더 깊이는 최대 16 |
 | 검색 결과 / 검증 문제 | 각각 10,000개 | 검사 상한에 도달하면 불완전한 검사로 표시 |
 
 결과 전체의 상한은 지나치게 큰 응답을 막는 마지막 제한입니다. MCP가 텍스트와 구조화된 결과를 함께 담을 수 있어 본문 크기와 따로 계산합니다. 매번 256 KiB 가까이 출력하라는 뜻은 아닙니다. 목록 항목 하나도 온전히 담을 수 없으면 깨진 JSON 대신 조정 방법을 알 수 있는 오류를 반환합니다. 요청 범위를 좁히거나 해당 크기를 조절하세요.
 
-검사 정보와 경고에는 건너뛰었거나 읽지 못한 범위가 남습니다. 응답을 줄이려고 원본을 다시 쓰거나 자동 요약하거나 캐시·임시 보고서 파일을 만들지 않습니다. 검증의 `runtimeVerified`는 항상 false입니다.
+한 항목도 담지 못하는 오류가 나면 `--max-chars`를 올리거나 검색 조건을 좁히세요. `--page-size`만 줄여도 개별 항목 크기는 그대로입니다. 검사 경고가 나오면 표시된 경로를 확인하거나 지원되는 명령에서 `--scope`나 `--path`로 범위를 좁히세요.
 
-이어 읽기는 AAPB 도구의 인자와 결과에 정의된 기능입니다. MCP 프로토콜의 목록 페이지 기능이 `tools/call` 결과를 자동으로 나누지는 않습니다. 검증 범위는 [런타임 구조](harness-runtime.ko.md)와 [시연 안내](demo.ko.md)에서 확인할 수 있습니다.
+이어 읽기는 AAPB 도구의 인자와 결과에 정의된 기능입니다. MCP 프로토콜의 목록 페이지 기능이 `tools/call` 결과를 자동으로 나누지는 않습니다. 검증 범위는 [MCP 설정](mcp-permission-model.ko.md)와 [시연 안내](demo.ko.md)에서 확인할 수 있습니다.

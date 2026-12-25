@@ -1,7 +1,7 @@
 name: Feature request
-description: Suggest a new capability, command, MCP surface, skill, template, or workflow.
+description: Suggest a record workflow, command, MCP feature or template.
 title: "feat: "
-labels: ["enhancement", "needs-triage"]
+labels: ["enhancement"]
 body:
   - type: textarea
     id: use_case
@@ -24,10 +24,9 @@ body:
       options:
         - CLI
         - MCP
-        - Skills
-        - Python engine
+        - Record migration
         - Project playbook template
-        - Adapter
+        - Workspace
         - Documentation
         - Other
     validations:

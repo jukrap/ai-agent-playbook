@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { PassThrough } from 'node:stream';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { prepareBootstrapOptions } from '../src/bootstrap-wizard.mjs';
+import { prepareBootstrapOptions, runBootstrapSetup } from '../src/bootstrap-wizard.mjs';
 import { PROMPT_BACK, PROMPT_RESCAN } from '../src/terminal-prompts.mjs';
 import { bootstrapProject } from '../src/bootstrap.mjs';
-import { treeSnapshot } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 import { runCli } from '../src/cli.mjs';
 
 const exec = promisify(execFile), repoRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -31,6 +31,76 @@ async function fixture(t, withGit = false) {
 }
 const silent = () => ({ isTTY: false, write() { throw new Error('Unexpected terminal output'); } });
 
+for (const [lang, withGit] of [['ko', true], ['en', false]]) {
+  test('quick setup asks three questions and protects instructions: ' + lang, async (t) => {
+    const f = await fixture(t, withGit), seen = [];
+    const instructions = path.join(f.target, 'AGENTS.md');
+    await writeFile(instructions, 'Existing rules\r\n');
+    const before = await treeSnapshot(f.root);
+    let journalShown;
+    const result = await runBootstrapSetup(f.options, { interactive: true, ask: async (q) => {
+      seen.push(q.id);
+      if (q.id === 'lang') return lang;
+      if (q.id === 'kind') {
+        assert.equal(q.choices[0].value, 'quick');
+        assert.ok(q.choices[0].recommended);
+        return 'quick';
+      }
+      assert.equal(q.id, 'review');
+      journalShown = q.reviewText.includes("archive/bootstrap-");
+      assert.match(q.reviewText, /CURRENT\.md/);
+      assert.match(q.reviewText, /AGENTS\.md/);
+      assert.equal(q.review.exclude, withGit ? 'local' : 'none');
+      assert.deepEqual(await treeSnapshot(f.root), before);
+      return 'yes';
+    } });
+    assert.deepEqual(seen, ['lang', 'kind', 'review']);
+    assert.equal(result.applied, true);
+    assert.equal(journalShown, Boolean(result.backup));
+    assert.equal(result.selection.records, 'minimal');
+    assert.equal(await readFile(instructions, 'utf8'), 'Existing rules\r\n');
+    assert.match(await readFile(path.join(result.recordDirectory, 'CURRENT.md'), 'utf8'), withGit ? /현재 상태/ : /Current state/);
+    if (withGit) await f.git(f.target, 'check-ignore', '.ai-agent-playbook/CURRENT.md');
+    assert.equal(result.operations.length, withGit ? 4 : 3);
+  });
+}
+
+test('quick review can go back, customize a single option and cancel without writes', async (t) => {
+  const f = await fixture(t), before = await treeSnapshot(f.root);
+  const steps = ['lang', 'kind', 'review', 'kind', 'review', 'edit', 'agents', 'review'];
+  const answers = ['ko', 'quick', PROMPT_BACK, 'quick', 'edit', 'agents', 'link', 'no'];
+  const result = await runBootstrapSetup(f.options, { interactive: true, ask: (q) => {
+    assert.equal(q.id, steps.shift());
+    if (!steps.length) assert.ok(q.review.operations.includes('AGENTS.md'));
+    return answers.shift();
+  } });
+  assert.equal(steps.length, 0);
+  assert.ok(result.cancelled);
+  assert.deepEqual(await treeSnapshot(f.root), before);
+});
+
+test('final confirmation rejects a changed plan instead of silently replanning', async (t) => {
+  const f = await fixture(t);
+  await assert.rejects(runBootstrapSetup(f.options, { interactive: true, ask: async (q) => {
+    if (q.id === 'review') await mkdir(path.join(f.target, '.ai-agent-playbook'));
+    return q.defaultValue;
+  } }), { code: 'aapb.bootstrap-concurrent-edit' });
+  assert.deepEqual((await treeSnapshot(f.target)).files, {});
+});
+
+test('a language flag by itself opens the guide on a terminal and can be cancelled', async (t) => {
+  const f = await fixture(t), before = await treeSnapshot(f.root);
+  const stdin = Object.assign(new PassThrough(), { isTTY: true });
+  const stdout = Object.assign(new PassThrough(), { isTTY: true });
+  const result = await runBootstrapSetup({ ...f.options, lang: 'ko' }, { stdin, stdout, ask: (q) => {
+    assert.equal(q.lang, 'ko');
+    assert.equal(q.id, 'kind');
+    return null;
+  } });
+  assert.equal(result.cancelled, true);
+  assert.deepEqual(await treeSnapshot(f.root), before);
+});
+
 test('non-TTY and JSON never ask; noninteractive options remain available for parent defaults', async (t) => {
   const f = await fixture(t);
   for (const io of [
@@ -43,11 +113,11 @@ test('non-TTY and JSON never ask; noninteractive options remain available for pa
   await assert.rejects(prepareBootstrapOptions(f.options, { interactive: true, json: true, ask: () => null }), /--json/);
 });
 
-test('--yes selects safe standard defaults, honors explicit undefined options and creates no writes', async (t) => {
+test('--yes selects minimal defaults, honors explicit undefined options and creates no writes', async (t) => {
   const f = await fixture(t);
   const before = await treeSnapshot(f.root);
   const selected = await prepareBootstrapOptions({ ...f.options, kind: undefined, exclude: undefined, records: undefined, lang: undefined, agents: undefined }, { yes: true, ask: () => { throw new Error('Must not ask'); } });
-  assert.equal(selected.kind, 'single'); assert.equal(selected.records, 'standard'); assert.equal(selected.exclude, 'none'); assert.equal(selected.agents, 'preserve');
+  assert.equal(selected.kind, 'single'); assert.equal(selected.records, 'minimal'); assert.equal(selected.exclude, 'none'); assert.equal(selected.agents, 'preserve');
   const workspace = await prepareBootstrapOptions({ ...f.options, kind: 'workspace' }, { yes: true });
   assert.deepEqual(workspace.repositories, []);
   assert.deepEqual(await treeSnapshot(f.root), before);
@@ -58,9 +128,9 @@ test('--yes selects safe standard defaults, honors explicit undefined options an
 
 test('injected wizard asks language first, explains exclusion differences and returns options directly', async (t) => {
   const f = await fixture(t, true), questions = [], before = await treeSnapshot(f.root);
-  const answer = { lang: 'ko', kind: 'single', prepare: 'ready', exclude: 'shared', records: 'standard', agents: 'link', review: 'yes' };
+  const answer = { lang: 'ko', kind: 'single', exclude: 'shared', records: 'standard', agents: 'link', review: 'yes' };
   const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => { questions.push(question); return answer[question.id]; } });
-  assert.deepEqual(questions.map((q) => q.id), ['lang', 'kind', 'prepare', 'exclude', 'records', 'agents', 'review']);
+  assert.deepEqual(questions.map((q) => q.id), ['lang', 'kind', 'exclude', 'records', 'agents', 'review']);
   for (const question of questions.slice(1)) assert.match(question.message, /[가-힣]/);
   const exclude = questions.find((q) => q.id === 'exclude');
   assert.match(exclude.choices.find((c) => c.value === 'global').description, /모든 저장소/);
@@ -73,9 +143,27 @@ test('injected wizard asks language first, explains exclusion differences and re
   assert.equal(manifest.lang, 'ko');
 });
 
+test('Korean minimal review lists only planned files and explains a preserved stale link', async (t) => {
+  const f = await fixture(t);
+  await writeFile(path.join(f.target, 'AGENTS.md'), '[기존 기록](.ai-playbook/CURRENT.md)\n');
+  const before = await treeSnapshot(f.root);
+  const answer = { lang: 'ko', kind: 'single', exclude: 'none', records: 'minimal', agents: 'link', review: 'yes' };
+  const questions = [];
+  const selection = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => {
+    questions.push(q);
+    return answer[q.id];
+  } });
+  const { review, reviewText } = questions.at(-1);
+  assert.match(reviewText, /마커와 \.ai-agent-playbook\/CURRENT\.md 링크/);
+  assert.deepEqual(review.operations.slice().sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'manifest.json']);
+  assert.ok(review.preserved.includes('AGENTS.md'));
+  assert.deepEqual(await treeSnapshot(f.root), before);
+  assert.deepEqual((await bootstrapProject(selection)).operations, review.operations);
+});
+
 test('cancellation at each question and final review leaves files and Git home identical', async (t) => {
   const f = await fixture(t, true), before = await treeSnapshot(f.root);
-  const answer = { lang: 'en', kind: 'single', prepare: 'ready', exclude: 'global', records: 'standard', agents: 'link', review: 'yes' };
+  const answer = { lang: 'en', kind: 'single', exclude: 'global', records: 'standard', agents: 'link', review: 'yes' };
   for (const stop of Object.keys(answer)) {
     const output = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => question.id === stop ? null : answer[question.id] });
     assert.equal(output, null);
@@ -157,7 +245,7 @@ test('invalid injected selections fail read-only and --interactive rejects ended
 
 test('Git-less setup shows unavailable local exclusions and keeps recommendations separate', async (t) => {
   const f = await fixture(t), before = await treeSnapshot(f.root), questions = [];
-  const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => { questions.push(q); return q.defaultValue; } });
+  const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => { questions.push(q); return q.id === 'kind' ? 'single' : q.defaultValue; } });
   const local = questions.find(q => q.id === 'exclude').choices.find(c => c.value === 'local');
   assert.equal(local.disabled, true); assert.match(local.description, /info\/exclude/); assert.match(local.disabledReason, /outside a Git repository/);
   assert.equal(questions.find(q => q.id === 'exclude').choices.find(c => c.value === 'none').recommended, true);
@@ -194,6 +282,7 @@ test('back navigation and one-field review edits preserve previous answers witho
   const visits = {};
   const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => {
     visits[q.id] = (visits[q.id] ?? 0) + 1;
+    if (q.id === 'kind') return 'single';
     if (q.id === 'records' && visits.records === 1) return PROMPT_BACK;
     if (q.id === 'exclude') return visits.exclude === 3 ? 'none' : 'shared';
     if (q.id === 'review' && visits.review === 1) return 'edit';
@@ -201,7 +290,7 @@ test('back navigation and one-field review edits preserve previous answers witho
     return q.defaultValue;
   } });
   assert.equal(visits.exclude, 3); assert.equal(visits.records, 2); assert.equal(visits.agents, 1);
-  assert.equal(selected.exclude, 'none'); assert.equal(selected.records, 'standard');
+  assert.equal(selected.exclude, 'none'); assert.equal(selected.records, 'minimal');
   assert.deepEqual(await treeSnapshot(f.root), before);
 });
 

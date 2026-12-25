@@ -141,22 +141,23 @@ export function createTerminalPrompter({ stdin = process.stdin, stdout = process
     }
     function render() {
       if (!active || closed) return;
-      let help = tr('q cancel · Ctrl+C cancel', 'q 취소 · Ctrl+C 취소');
-      if (question.allowBack) help += tr(' · Esc/b back', ' · Esc/b 이전');
-      if (question.allowRescan) help += tr(' · r rescan', ' · r 재탐색');
-      const keys = raw
+      const simple = !multi && choices.length <= 6 && !query && !searching;
+      let help = searching ? tr('Ctrl+C cancel', 'Ctrl+C 취소') : tr('q cancel', 'q 취소');
+      if (!searching && question.allowBack) help += tr(' · Esc/b back', ' · Esc/b 이전');
+      if (!searching && question.allowRescan) help += tr(' · r rescan', ' · r 재탐색');
+      const keys = simple ? (raw ? tr('↑↓ or number · Enter select', '↑↓ 또는 번호 · Enter 선택') : tr('Number or name · Enter select', '번호 또는 이름 · Enter 선택')) : raw
         ? tr('↑↓ / number: focus · / search · ', '↑↓ / 번호: 이동 · / 검색 · ') +
           (multi ? tr('Space check/uncheck · a select/clear page · Enter confirm', 'Space 선택/해제 · a 이 페이지 전체 선택/해제 · Enter 확정') : tr('Enter select', 'Enter 선택'))
         : tr('Number/name · /text search · n/p page · ', '번호/이름 · /검색어 · n/p 페이지 · ') +
           (multi ? tr('1,3-5 · a select/clear page · Enter confirm · none clear', '1,3-5 · a 이 페이지 전체 선택/해제 · Enter 확정 · none 선택 해제') : tr('Enter submit', 'Enter 확정'));
       // Wrap help before allocating the viewport so Korean and narrow terminals
       // keep their controls above the list. Reserve at least one choice row.
-      const helpRows = [...wrap(help, width()), ...wrap(keys, width())];
+      const helpRows = simple ? wrap(help + ' · ' + keys, width()) : [...wrap(help, width()), ...wrap(keys, width())];
       const headerLimit = Math.max(1, height() - 5);
       const header = raw && helpRows.length > headerLimit
         ? [fit(help, width()), fit(keys, width())].slice(0, headerLimit) : helpRows;
       const focused = choices[focus];
-      const detailLines = focused ? wrap(`${focused.label} — ${focused.disabled ? focused.disabledReason || tr('Unavailable', '선택 불가') : focused.description}`, width()) : [];
+      const detailLines = focused && (focused.disabled || focused.description) ? wrap(`${focused.label} — ${focused.disabled ? focused.disabledReason || tr('Unavailable', '선택 불가') : focused.description}`, width()) : [];
       const detailCount = raw ? Math.min(3, Math.max(1, height() - header.length - 4), detailLines.length) : detailLines.length;
       capacity = raw ? Math.min(10, Math.max(1, height() - header.length - 3 - detailCount)) : 10;
       const shown = page();
@@ -165,7 +166,8 @@ export function createTerminalPrompter({ stdin = process.stdin, stdout = process
         query || searching ? tr(`Search: ${query}`, `검색: ${query}`) : '',
         searching ? tr('(Enter keep / Esc clear)', '(Enter 유지 / Esc 해제)') : '',
         digits ? tr(`Number: ${digits}`, `번호: ${digits}`) : ''].filter(Boolean).join(' · ');
-      const rows = [...header, status];
+      const rows = [...header];
+      if (!simple || shown.length !== choices.length || height() < 6) rows.push(status);
       if (error) rows.push(error);
       for (const index of shown) {
         const item = choices[index];
@@ -218,7 +220,7 @@ export function createTerminalPrompter({ stdin = process.stdin, stdout = process
         if (active?.finish !== finish) return;
         try {
           error = '';
-          if ((key.ctrl && (key.name === 'c' || key.name === 'd')) || text === 'q') { cancel(); return; }
+          if ((key.ctrl && (key.name === 'c' || key.name === 'd')) || (!searching && text === 'q')) { cancel(); return; }
           if (key.ctrl || (key.meta && key.name !== 'escape')) return;
           if (key.name === 'escape') {
             if (searching) { searching = false; query = ''; focus = -1; offset = 0; }

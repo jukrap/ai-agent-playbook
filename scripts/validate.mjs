@@ -1,56 +1,54 @@
 #!/usr/bin/env node
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pythonEngineStatus, runPythonWritingNaturalness } from '../src/runtime/python-engine.mjs';
+import { promisify } from 'node:util';
+import { validateArchive, retiredAsset } from './validate-archive.mjs';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
+const exec = promisify(execFile);
 const command = process.argv[2] ?? 'all';
 const options = parseOptions(process.argv.slice(3));
+const root = path.resolve(options.root ?? fileURLToPath(new URL('..', import.meta.url)));
+const validators = {
+  naming: validateNaming,
+  skills: validateSkills,
+  translations: validateTranslations,
+  versions: validateVersions,
+  'mcp-docs': validateMcpDocs,
+  'public-docs': validatePublicDocs,
+  archive: () => validateArchive(root, async (directory, files) => {
+    await validateVersions(directory, files);
+    await validatePublicDocs(directory, files);
+  })
+};
 
 try {
   if (command === 'all') {
-    await validateNaming();
-    await validateSkills();
-    await validateTranslations();
-    await validateMcpDocs();
-    await validatePublicDocs();
-  } else if (command === 'naming') {
-    await validateNaming();
-  } else if (command === 'skills') {
-    await validateSkills();
-  } else if (command === 'translations') {
-    await validateTranslations();
-  } else if (command === 'mcp-docs') {
-    await validateMcpDocs();
-  } else if (command === 'public-docs') {
-    await validatePublicDocs();
-  } else if (command === 'python') {
-    await validatePython();
-  } else {
-    throw new Error(`Unknown validator: ${command}`);
-  }
+    for (const validate of Object.values(validators)) await validate();
+  } else if (Object.hasOwn(validators, command)) {
+    await validators[command]();
+  } else throw new Error('Unknown validator: ' + command);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 }
 
+async function gitLsFiles() {
+  const { stdout } = await exec('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, windowsHide: true });
+  return stdout.split('\0').filter(Boolean);
+}
+
 async function validateNaming() {
-  const root = resolveRoot();
-  const files = (await gitLsFiles(root))
+  const files = (await gitLsFiles())
     .filter((file) => !/^(docs\/plans|translations\/ko\/docs\/plans)\//.test(file))
     .filter((file) => !/^(_reference|_work|node_modules)\//.test(file))
     .filter((file) => !['scripts/validate.mjs', 'scripts/validate-naming.ps1'].includes(file));
 
   const allowedLegacyFiles = new Set([
-    'src/harness/core.mjs',
     'src/records.mjs',
-    'src/runtime/python-engine.mjs',
-    'src/runtime/writing-naturalness.mjs',
+    'src/migration.mjs',
     'scripts/validate-translations.ps1',
     'test/cli.test.mjs',
     'test/records.test.mjs'
@@ -77,7 +75,7 @@ async function validateNaming() {
       if (/\bai_playbook_engine\b/.test(line)) {
         findings.push(`${location} references old Python module ai_playbook_engine.`);
       }
-      if (/\bAI_PLAYBOOK_[A-Z0-9_]*\b/.test(line) && file !== 'src/runtime/python-engine.mjs') {
+      if (/\bAI_PLAYBOOK_[A-Z0-9_]*\b/.test(line)) {
         findings.push(`${location} references old AI_PLAYBOOK_* environment variable.`);
       }
       if ((/\.ai-playbook\//.test(line) || /(^|[^A-Za-z0-9_.-])ai-playbook\//.test(line)) && !legacyAllowed) {
@@ -93,180 +91,140 @@ async function validateNaming() {
   console.log('Naming validation passed.');
 }
 
+// A 2.x checkout must not silently resume distributing installation payloads.
+// Traverse the source tree directly so a stale, untracked payload also fails.
 async function validateSkills() {
-  const skillsRoot = path.resolve(options.skillsRoot ?? options['skills-root'] ?? path.join(resolveRoot(), 'skills'));
-  const skillFiles = await findFiles(skillsRoot, (file) => path.basename(file) === 'SKILL.md');
-  if (skillFiles.length === 0) throw new Error(`No SKILL.md files found under ${skillsRoot}`);
-
-  const errors = [];
-  for (const file of skillFiles) {
-    const skillDir = path.dirname(file);
-    const skillName = path.basename(skillDir);
-    const lines = (await readFile(file, 'utf8')).split(/\r?\n/);
-    if (lines.length < 4 || lines[0] !== '---') {
-      errors.push(`${skillName}: missing opening frontmatter`);
-      continue;
-    }
-
-    const end = lines.findIndex((line, index) => index > 0 && line === '---');
-    if (end < 0) {
-      errors.push(`${skillName}: missing closing frontmatter`);
-      continue;
-    }
-
-    const keys = [];
-    let nameValue = null;
-    let descriptionValue = null;
-    for (let index = 1; index < end; index += 1) {
-      const match = /^([^:#]+):\s*(.*)$/.exec(lines[index]);
-      if (!match) continue;
-      const key = match[1].trim();
-      const value = match[2].trim();
-      keys.push(key);
-      if (key === 'name') nameValue = value;
-      if (key === 'description') descriptionValue = value;
-    }
-
-    const extra = keys.filter((key) => !['name', 'description'].includes(key));
-    if (extra.length) errors.push(`${skillName}: extra frontmatter keys ${extra.join(',')}`);
-    if (!nameValue) errors.push(`${skillName}: missing name`);
-    if (!descriptionValue) errors.push(`${skillName}: missing description`);
-    if (nameValue && nameValue !== skillName) errors.push(`${skillName}: name does not match folder (${nameValue})`);
-    if (nameValue && !/^[a-z0-9-]+$/.test(nameValue)) errors.push(`${skillName}: invalid skill name`);
-    if (descriptionValue && !descriptionValue.startsWith('Use when')) {
-      errors.push(`${skillName}: description should start with 'Use when'`);
-    }
-  }
-
-  failIfFindings(errors, `Skill validation failed with ${errors.length} finding(s).`);
-  console.log(`Validated ${skillFiles.length} skills.`);
+  const files = await projectFiles(root);
+  const stale = files.filter(retiredAsset);
+  failIfFindings(stale, 'Found retired assets in the records-only checkout.');
+  console.log('Verified the checkout contains no retired skill or engine payloads.');
 }
 
 async function validateTranslations() {
-  const root = resolveRoot();
   const locale = options.locale ?? 'ko';
-  const translationRoot = path.join(root, 'translations', locale);
-  if (!existsSync(translationRoot)) throw new Error(`Translation root does not exist: ${translationRoot}`);
-
+  if (!/^[a-z]{2}$/.test(locale)) throw new Error('Expected a two-letter locale.');
+  const prefix = 'translations/' + locale + '/';
+  const files = (await projectFiles(root)).filter((file) => file.endsWith('.md'));
+  const sources = files.filter((file) => !file.startsWith('translations/'));
+  const translations = new Set(files.filter((file) => file.startsWith(prefix)));
+  if (!sources.length || !translations.size) throw new Error('Missing source documents or translations.');
   const errors = [];
-  const translatedSkillFiles = await findFiles(translationRoot, (file) => path.basename(file) === 'SKILL.md');
-  for (const file of translatedSkillFiles) {
-    errors.push(`Translation tree must not contain installable SKILL.md: ${file}`);
+  for (const source of sources) {
+    let content = await readRepoFile(root, source);
+    if (source === 'README.md') content = content.replace('Korean (한국어)', 'Korean');
+    if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content)) errors.push('English source contains Hangul: ' + source);
+    const translated = prefix + source.slice(0, -3) + '.' + locale + '.md';
+    if (!translations.delete(translated)) errors.push('Missing translation: ' + translated);
+    else if (!(await readRepoFile(root, translated)).trim()) errors.push('Empty translation: ' + translated);
   }
-
-  const excludedDirs = new Set([
-    '.git',
-    '.ai-agent-playbook',
-    '.ai-playbook',
-    'ai-playbook',
-    '.venv',
-    '.next',
-    '.turbo',
-    '_reference',
-    '_work',
-    'build',
-    'coverage',
-    'dist',
-    'node_modules'
-  ]);
-  const sourceMdFiles = await findFiles(root, (file) => path.extname(file) === '.md' &&
-    !normalizePath(file).startsWith(`${normalizePath(translationRoot)}/`) &&
-    !hasExcludedPart(path.relative(root, file), excludedDirs));
-
-  for (const file of sourceMdFiles) {
-    const rel = normalizePath(path.relative(root, file));
-    let content = await readFile(file, 'utf8');
-    if (rel === 'README.md') content = content.replace('Korean (한국어)', 'Korean');
-    if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content)) {
-      errors.push(`English source contains Hangul: ${rel}`);
-    }
-  }
-
-  for (const file of sourceMdFiles) {
-    const rel = normalizePath(path.relative(root, file));
-    const parts = rel.split('/');
-    let expected;
-    if (parts[0] === 'skills' && path.basename(file) === 'SKILL.md') {
-      const skillName = parts.at(-2);
-      const skillCategory = parts[1];
-      expected = path.join(translationRoot, 'skills', skillCategory, `${skillName}.${locale}.md`);
-    } else {
-      const dir = path.dirname(rel);
-      const base = path.basename(file, '.md');
-      expected = dir === '.'
-        ? path.join(translationRoot, `${base}.${locale}.md`)
-        : path.join(translationRoot, ...dir.split('/'), `${base}.${locale}.md`);
-    }
-    if (!existsSync(expected)) {
-      errors.push(`Missing translation for ${rel} -> ${normalizePath(path.relative(translationRoot, expected))}`);
-    }
-  }
-
-  failIfFindings(errors, `Translation validation failed with ${errors.length} finding(s).`);
-  console.log(`Validated translation safety and coverage for ${sourceMdFiles.length} source markdown files.`);
+  for (const orphan of translations) errors.push('Translation without a source: ' + orphan);
+  failIfFindings(errors, 'Translation validation failed.');
+  console.log('Validated both directions for ' + sources.length + ' translated documents.');
 }
 
 async function validateMcpDocs() {
-  const root = resolveRoot();
   const source = await readRepoFile(root, 'src/mcp-tools.mjs');
-  const names = unique([...source.matchAll(/\['(aapb_[a-z]+)'/g)].map((match) => match[1])).sort();
+  const names = [...source.matchAll(/\[\s*['"](aapb_[a-z_]+)['"]/g)].map((match) => match[1]).sort();
   const expected = ['aapb_read', 'aapb_search', 'aapb_status', 'aapb_validate'];
   const errors = [];
-  if (JSON.stringify(names) !== JSON.stringify(expected)) errors.push('Default MCP must expose exactly the four project record tools.');
-  const astSource = await readRepoFile(root, 'src/ast-search.mjs');
-  if (!astSource.includes("AST_TOOL = 'aapb_ast_search'")) errors.push('Unexpected optional AST tool name.');
-  for (const doc of ['docs/commands.md', 'docs/mcp-permission-model.md', 'translations/ko/docs/commands.ko.md', 'translations/ko/docs/mcp-permission-model.ko.md']) {
-    const text = await readRepoFile(root, doc);
-    for (const name of names) if (!text.includes(name)) errors.push(doc + ': Missing documented tool ' + name);
-    if (!text.includes('aapb_ast_search') || !text.includes('--with-ast')) errors.push(doc + ': Missing optional AST tool activation.');
+  if (JSON.stringify(names) !== JSON.stringify(expected)) errors.push('MCP must expose exactly the four project record tools.');
+  for (const file of ['docs/commands.md', 'docs/mcp-permission-model.md', 'translations/ko/docs/commands.ko.md', 'translations/ko/docs/mcp-permission-model.ko.md']) {
+    const content = await readRepoFile(root, file);
+    for (const name of expected) if (!content.includes(name)) errors.push(file + ': missing documented tool ' + name);
+    if (!content.includes('working')) errors.push(file + ': missing working search scope.');
   }
   failIfFindings(errors, 'MCP documentation does not match the record tool surface.');
-  console.log('Validated documentation for four default record tools and optional AST search.');
+  console.log('Validated the four documented record tools.');
 }
 
-async function validatePublicDocs() {
-  const root = resolveRoot();
-  await validateMcpDocs();
-  const errors = [];
-  const excludedDirs = new Set([
-    '.git',
-    '.ai-agent-playbook',
-    '.venv',
-    '.next',
-    '.turbo',
-    '_reference',
-    '_work',
-    'build',
-    'coverage',
-    'dist',
-    'node_modules'
-  ]);
-  const scanRoots = [
-    'AGENTS.md',
-    'CONTEXT.md',
-    'README.md',
-    'adapters',
-    'docs',
-    'examples',
-    'skills',
-    'references',
-    'templates',
-    'translations/ko'
-  ];
+async function projectFiles(directory) {
+  const ignored = new Set(['.git', '.ai-agent-playbook', '.ai-playbook', 'ai-playbook', '.venv', '.next', '.turbo',
+    '_reference', '_work', 'build', 'coverage', 'dist', 'node_modules', '__pycache__']);
   const files = [];
-  for (const scanRoot of scanRoots) {
-    const fullPath = path.join(root, ...scanRoot.split('/'));
-    if (!existsSync(fullPath)) continue;
-    const info = await stat(fullPath);
-    if (info.isDirectory()) {
-      files.push(...await findFiles(fullPath, (file) => path.extname(file) === '.md' &&
-        !hasExcludedPart(path.relative(root, file), excludedDirs)));
-    } else if (info.isFile() && path.extname(fullPath) === '.md') {
-      files.push(fullPath);
+  async function visit(dir, prefix) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (ignored.has(entry.name)) continue;
+      if (entry.isDirectory()) await visit(path.join(dir, entry.name), prefix + entry.name + '/');
+      else if (entry.isSymbolicLink()) throw new Error('Unexpected linked path in source: ' + prefix + entry.name);
+      else if (entry.isFile()) files.push(prefix + entry.name);
     }
   }
-  const uniqueFiles = unique(files.map((file) => path.resolve(file))).sort();
+  await visit(directory, '');
+  return files;
+}
 
+function checkLinks(rel, content, available, errors) {
+  const links = new Set();
+  // Keep example paths inside code samples out of the link graph.
+  const prose = content.replace(/^ *(\x60{3,}|~{3,}).*?^ *\1 *\r?$/gms, '').replace(/\x60[^\x60\n]*\x60/g, '');
+  const pattern = /\]\(\s*(?:<([^>]+)>|([^\s)]+))|(?:src|href)\s*=\s*["']([^"']+)["']/gi;
+  for (const match of prose.matchAll(pattern)) {
+    const raw = (match[1] ?? match[2] ?? match[3]).split(/[?#]/)[0];
+    if (!raw || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(raw)) continue;
+    let target;
+    try { target = decodeURIComponent(raw); }
+    catch { errors.push(rel + ': invalid link encoding ' + raw); continue; }
+    const resolved = path.posix.join(path.posix.dirname(rel), target).replace(/\/$/, '');
+    if (target.startsWith('/') || !available.has(resolved)) errors.push(rel + ': missing local link target ' + raw);
+    else links.add(resolved);
+  }
+  return links;
+}
+
+function linkTargets(all) {
+  const available = new Set(all);
+  for (const file of all) {
+    let parent = path.posix.dirname(file);
+    while (parent !== '.') {
+      available.add(parent);
+      parent = path.posix.dirname(parent);
+    }
+  }
+  return available;
+}
+
+async function validateVersions(directory = root, inventory = undefined) {
+  const { version } = JSON.parse(await readRepoFile(directory, 'package.json'));
+  // Include checkout entries even when the pack list accidentally drops both languages.
+  const checkout = await projectFiles(root);
+  const files = new Set(inventory ?? checkout);
+  const available = linkTargets(files);
+  const errors = [];
+  const pages = new Set([version]);
+  for (const file of checkout) {
+    const match = /^(?:docs\/versions\/(.+)\.md|translations\/ko\/docs\/versions\/(.+)\.ko\.md)$/.exec(file);
+    if (match) pages.add(match[1] ?? match[2]);
+  }
+  pages.delete('README');
+  for (const [prefix, suffix] of [['docs/versions/', '.md'], ['translations/ko/docs/versions/', '.ko.md']]) {
+    const index = prefix + 'README' + suffix;
+    if (!files.has(index)) {
+      errors.push('Missing version index: ' + index);
+      continue;
+    }
+    const links = checkLinks(index, await readRepoFile(directory, index), available, errors);
+    for (const page of pages) {
+      const file = prefix + page + suffix;
+      if (!files.has(file)) {
+        errors.push('Missing version page: ' + file);
+        continue;
+      }
+      if (!links.has(file)) errors.push(index + ': missing link to ' + file);
+      const content = await readRepoFile(directory, file);
+      if (!content.trim()) errors.push('Empty version page: ' + file);
+      checkLinks(file, content, available, errors);
+    }
+  }
+  failIfFindings(errors, 'Version history validation failed.');
+  console.log('Validated both version indexes and ' + pages.size + ' page pair(s) for ' + version + '.');
+}
+
+async function validatePublicDocs(directory = root, inventory = undefined) {
+  const root = directory;
+  const errors = [];
+  const all = inventory ?? await projectFiles(root);
+  const available = linkTargets(all);
+  const files = all.filter((file) => file.endsWith('.md'));
   const patternChecks = [
     ['local Windows absolute path', /(?<![A-Za-z0-9_])[A-Za-z]:[\\/][^\s)`">]+/g],
     ['local Unix absolute path', /(?<![A-Za-z0-9_])\/(?:Users|home)\/[^\s)`">]+/g],
@@ -279,20 +237,20 @@ async function validatePublicDocs() {
   const fencedBlockPattern = /```[\s\S]*?```/g;
   const maxFencedBlockChars = 6000;
 
-  for (const file of uniqueFiles) {
-    const rel = normalizePath(path.relative(root, file));
-    const content = await readFile(file, 'utf8');
+  for (const rel of files) {
+    const content = await readRepoFile(root, rel);
     for (const [kind, pattern] of patternChecks) {
       pattern.lastIndex = 0;
       for (const match of content.matchAll(pattern)) {
-        errors.push(`${rel}:${lineNumber(content, match.index ?? 0)}: ${kind} -> ${match[0]}`);
+        errors.push(`${rel}:${lineNumber(content, match.index ?? 0)}: ${kind}`);
       }
     }
     secretAssignmentPattern.lastIndex = 0;
     for (const match of content.matchAll(secretAssignmentPattern)) {
       if (placeholderPattern.test(match[1])) continue;
-      errors.push(`${rel}:${lineNumber(content, match.index ?? 0)}: secret-like assignment -> ${match[0]}`);
+      errors.push(`${rel}:${lineNumber(content, match.index ?? 0)}: secret-like assignment`);
     }
+    checkLinks(rel, content, available, errors);
     fencedBlockPattern.lastIndex = 0;
     for (const match of content.matchAll(fencedBlockPattern)) {
       if (match[0].length > maxFencedBlockChars) {
@@ -302,77 +260,11 @@ async function validatePublicDocs() {
   }
 
   failIfFindings(errors, `Public docs validation failed with ${errors.length} finding(s).`);
-  console.log(`Validated public documentation hygiene for ${uniqueFiles.length} markdown files.`);
-}
-
-async function validatePython() {
-  const root = resolveRoot();
-  const status = await pythonEngineStatus({ repoRoot: root });
-  if (!status.selected) {
-    const details = status.candidates.map((candidate) => `${candidate.id}: ${candidate.error ?? candidate.engineError ?? 'engine unavailable'}`).join('; ');
-    throw new Error('Python was not found or ai_agent_playbook_engine is unavailable. Install Python 3.11+ or set AI_AGENT_PLAYBOOK_PYTHON. Probe results: ' + details);
-  }
-  const result = await runPythonWritingNaturalness({
-    repoRoot: root,
-    lang: 'ko',
-    filePath: 'sample.md',
-    text: '이를 통해 첫 결과를 설명할 수 있습니다. 이를 통해 다음 결과도 설명할 수 있습니다.'
-  });
-  if (!result.ok || !result.result?.ok) {
-    throw new Error('Python writing naturalness check failed.');
-  }
-  if (!Array.isArray(result.result.findings) || result.result.findings.length < 1) {
-    throw new Error('Python writing naturalness check did not report expected findings.');
-  }
-  console.log('Python engine validation passed.');
-}
-
-function resolveRoot() {
-  return path.resolve(options.root ?? repoRoot);
+  console.log(`Validated public documentation hygiene for ${files.length} markdown files.`);
 }
 
 async function readRepoFile(root, rel) {
-  return readFile(path.join(root, ...rel.split('/')), 'utf8');
-}
-
-async function gitLsFiles(root) {
-  const result = await execFileAsync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root });
-  return result.stdout.split(/\r?\n/).filter(Boolean);
-}
-
-function execFileAsync(commandName, args, options) {
-  return new Promise((resolve, reject) => {
-    execFile(commandName, args, { ...options, windowsHide: true }, (error, stdout, stderr) => {
-      if (error) {
-        reject(new Error(stderr.trim() || error.message));
-        return;
-      }
-      resolve({ stdout, stderr });
-    });
-  });
-}
-
-async function findFiles(root, predicate) {
-  const files = [];
-  await walk(root);
-  return files;
-
-  async function walk(current) {
-    if (!existsSync(current)) return;
-    const entries = await readdir(current, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        await walk(fullPath);
-      } else if (entry.isFile() && predicate(fullPath)) {
-        files.push(fullPath);
-      }
-    }
-  }
-}
-
-function hasExcludedPart(rel, excludedDirs) {
-  return normalizePath(rel).split('/').some((part) => excludedDirs.has(part));
+  return readFile(path.join(root, rel), 'utf8');
 }
 
 function lineNumber(content, index) {
@@ -386,42 +278,14 @@ function failIfFindings(findings, message) {
   throw new Error(message);
 }
 
-function unique(values) {
-  return [...new Set(values)];
-}
-
-function normalizePath(value) {
-  return value.replaceAll(path.sep, '/');
-}
-
 function parseOptions(args) {
   const parsed = {};
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (!arg.startsWith('--')) continue;
-    const raw = arg.slice(2);
-    const [key, inlineValue] = raw.split('=', 2);
-    if (inlineValue !== undefined) {
-      parsed[key] = inlineValue;
-      parsed[toCamelCase(key)] = inlineValue;
-      continue;
-    }
-    const next = args[index + 1];
-    if (next && !next.startsWith('--')) {
-      parsed[key] = next;
-      parsed[toCamelCase(key)] = next;
-      index += 1;
-    } else {
-      parsed[key] = true;
-      parsed[toCamelCase(key)] = true;
-    }
+  for (let i = 0; i < args.length; i++) {
+    const match = /^--(root|locale)(?:=(.+))?$/.exec(args[i]);
+    if (!match) throw new Error('Unexpected validation argument: ' + args[i]);
+    const value = match[2] ?? args[++i];
+    if (!value || value.startsWith('--')) throw new Error('Missing value for --' + match[1]);
+    parsed[match[1]] = value;
   }
   return parsed;
 }
-
-function toCamelCase(value) {
-  return value.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-}
-
-// Keep at least one crypto import live when packagers tree-shake this script.
-void createHash;

@@ -1,18 +1,19 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { projectRoot, safePath, statOrNull, noLinks, readText, readJson, readBytes, sha256, writeAtomic, relativePath } from './fs-safety.mjs';
+import { safePath, statOrNull, noLinks, readJson, readBytes, sha256, relativePath } from './fs-safety.mjs';
 import { DEFAULT_CONTENT_CHARS, MAX_CONTENT_CHARS, fitsResponse, integerLimit, pagingError, scopeHash, cursorAt, readCursor, pageItems, textBoundary } from './record-paging.mjs';
 import { resolveRecordContext } from './workspace.mjs';
-import { parseRecordMetadata, classifyRecordPath, readRecordHeader, recordMonth } from './record-authoring.mjs';
+import { parseRecordMetadata, classifyRecordPath, readRecordHeader, recordMonth, worklogDirectory } from './record-authoring.mjs';
 
 export { PLAYBOOK_NAMES } from './workspace.mjs';
-export const RECORD_TOOLS = ['aapb_status', 'aapb_search', 'aapb_read', 'aapb_validate'];
 const MARKER = '.ai-agent-playbook-install.json';
 const MAX_FILES = 2000;
 const MAX_FILE_BYTES = 500_000;
 const MAX_SCAN_BYTES = 32_000_000;
 const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.json', '.jsonl', '.yaml', '.yml', '.toml']);
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'cache', 'tmp', 'objects']);
+const RESERVED_WORKING_ROOTS = new Set(['archive', 'runtime', 'notes', 'references', 'legacy', 'repos', 'current.md', 'start_here.md']);
+const pathKey = (value) => process.platform === 'win32' ? value.toLowerCase() : value;
 
 export async function locatePlaybook(target, recordSource = undefined) {
   return resolveRecordContext({ target, recordSource });
@@ -30,6 +31,13 @@ function managedFiles(marker, playbookName) {
 }
 function warning(path, code, message) { return { path, code, message: String(message).slice(0, 1024) }; }
 function warningSummary(warnings) { return { total: warnings.length, sample: warnings.slice(0, 3), hasMore: warnings.length > 3 }; }
+function workingPath(relative, logRoot, directory = false) {
+  const name = pathKey(relative), log = pathKey(logRoot);
+  if (name === pathKey('CURRENT.md')) return !directory;
+  // Only descend through ancestors of a nested log root. Its siblings remain out of scope.
+  return name === 'knowledge' || name.startsWith('knowledge/') ||
+    name === log || name.startsWith(log + '/') || (directory && log.startsWith(name + '/'));
+}
 async function normalizeFilters(filters, playbook) {
   const selected = { ...filters };
   if (selected.path !== undefined) selected.path = relativePath(selected.path);
@@ -38,6 +46,15 @@ async function normalizeFilters(filters, playbook) {
   if (selected.repo !== undefined) {
     if (!playbook.workspace?.config.repositories.some((item) => item.id === selected.repo)) throw new Error('repo must identify a registered workspace member.');
   }
+  if (selected.scope === 'working') {
+    const root = playbook.exists ? await worklogDirectory(playbook) : 'worklogs';
+    if (RESERVED_WORKING_ROOTS.has(root.split('/')[0].toLowerCase())) {
+      throw new Error('Configured worklog path conflicts with the working scope.');
+    }
+    if (selected.path && !workingPath(selected.path, root)) throw new Error('path is outside the working scope.');
+    selected.logRoots = [root];
+    return selected;
+  }
   selected.logRoots = ['worklogs', 'workflows/worklogs'];
   if (playbook.exists) {
     const file = await safePath(playbook.directory, 'manifest.json');
@@ -45,7 +62,7 @@ async function normalizeFilters(filters, playbook) {
       const manifest = await readJson(file, MAX_FILE_BYTES);
       if (manifest.recordPaths?.worklogs) {
         const custom = relativePath(manifest.recordPaths.worklogs);
-        if (custom.split('/').some((part) => SKIP_DIRS.has(part) || part.startsWith('.'))) throw new Error('Unsafe configured worklog path.');
+        if (custom.split('/').some((part) => SKIP_DIRS.has(part.toLowerCase()) || part.startsWith('.'))) throw new Error('Unsafe configured worklog path.');
         if (!selected.logRoots.includes(custom)) selected.logRoots.push(custom);
       }
     }
@@ -53,11 +70,11 @@ async function normalizeFilters(filters, playbook) {
   return selected;
 }
 function pathInScope(relative, directory, filters) {
-  const key = (value) => process.platform === 'win32' ? value.toLowerCase() : value;
-  relative = key(relative);
-  const selectedPath = filters.path && key(filters.path);
+  if (filters.scope === 'working' && !workingPath(relative, filters.logRoots[0], directory)) return false;
+  relative = pathKey(relative);
+  const selectedPath = filters.path && pathKey(filters.path);
   if (selectedPath && relative !== selectedPath && !relative.startsWith(selectedPath + '/') && !(directory && selectedPath.startsWith(relative + '/'))) return false;
-  const logRoots = (filters.logRoots ?? ['worklogs', 'workflows/worklogs']).map(key);
+  const logRoots = (filters.logRoots ?? ['worklogs', 'workflows/worklogs']).map(pathKey);
   if (filters.month) {
     if (!logRoots.some((root) => relative === root || relative.startsWith(root + '/') || (directory && root.startsWith(relative + '/')))) return false;
     const name = path.posix.basename(relative);
@@ -69,7 +86,7 @@ function pathInScope(relative, directory, filters) {
   if (filters.repo && relative.startsWith('repos/') && relative.split('/')[1] !== filters.repo) return false;
   if (!filters.path && filters.kind === 'worklog' && !logRoots.some((root) => relative === root || relative.startsWith(root + '/') || (directory && root.startsWith(relative + '/')))) return false;
   if (!filters.path && filters.kind === 'knowledge' && !['knowledge', 'memory'].some((root) => relative === root || relative.startsWith(root + '/'))) return false;
-  if (filters.kind === 'current' && relative !== key('CURRENT.md') && relative !== key('START_HERE.md') && relative !== 'repos' && !relative.startsWith('repos/')) return false;
+  if (filters.kind === 'current' && relative !== pathKey('CURRENT.md') && relative !== pathKey('START_HERE.md') && relative !== 'repos' && !relative.startsWith('repos/')) return false;
   return true;
 }
 async function inventory(playbook, filters = {}) {
@@ -81,7 +98,7 @@ async function inventory(playbook, filters = {}) {
     for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
       const file = path.join(dir, entry.name);
       const rel = path.relative(playbook.directory, file).replaceAll('\\', '/');
-      if (/^archive\/(?:bootstrap-[0-9a-f-]{36}|workspace-[0-9a-f]{16})\.json$/i.test(rel)) continue;
+      if (/^archive\/(?:bootstrap-[0-9a-f-]{36}|workspace-[0-9a-f]{16}|migration-(?:layout|entrypoint)-(?:[0-9a-f-]{36}|\d+))\.json$/i.test(rel)) continue;
       if (!pathInScope(rel, entry.isDirectory(), filters)) continue;
       if (++visited > MAX_FILES) { limited = true; warnings.push(warning('', 'traversal-limit', 'Record traversal limit reached.')); return; }
       if (entry.isSymbolicLink()) { warnings.push(warning(rel, 'linked-record', 'Skipped linked record.')); continue; }
@@ -199,10 +216,12 @@ export async function playbookRead({ target, path: recordPath = 'CURRENT.md', st
   if (end === start && start < rangeEnd) throw pagingError('aapb.page-budget-too-small', 'The read budget cannot hold the next Unicode character. Increase maxChars.');
   return resultAt(end);
 }
-export async function playbookSearch({ target, query, maxResults, maxChars, cursor, view = 'results', recordSource = undefined, path: searchPath = undefined, repo = undefined, month = undefined, kind = undefined }) {
+export async function playbookSearch({ target, query, maxResults, maxChars, cursor, view = 'results', recordSource = undefined, path: searchPath = undefined, repo = undefined, month = undefined, kind = undefined, scope = undefined }) {
   if (typeof query !== 'string' || !query.trim() || query.length > 1000) throw new Error('Search requires a non-empty literal query of at most 1000 characters.');
   if (!['results', 'warnings'].includes(view)) throw new Error('Search view must be results or warnings.');
-  const pb = await locatePlaybook(target, recordSource), filters = await normalizeFilters({ path: searchPath, repo, month, kind }, pb);
+  if (scope !== undefined && scope !== 'working') throw new Error('Search scope must be working when supplied.');
+  const pb = await locatePlaybook(target, recordSource), filters = await normalizeFilters({ path: searchPath, repo, month, kind, scope }, pb);
+  const selection = scope === 'working' ? { scope, roots: ['CURRENT.md', 'knowledge', ...filters.logRoots] } : {};
   const data = await inspectRecords(pb, filters), results = [];
   const needle = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
   let matchLimit = false;
@@ -226,7 +245,7 @@ export async function playbookSearch({ target, query, maxResults, maxChars, curs
   if (matchLimit) data.warnings.push(warning('', 'match-limit', 'Search match limit reached; narrow the query.'));
   const scan = { ...data.scan, complete: data.scan.complete && !matchLimit, matchLimit: 10000 };
   return pageItems({ items: view === 'results' ? results : data.warnings, key: 'results',
-    metadata: report('aapb.search', { query, view, filters: { path: searchPath, repo, month, kind }, ...contextMetadata(pb), matchCount: results.length, scannedFiles: data.documents.length, scan, warnings: warningSummary(data.warnings) }),
+    metadata: report('aapb.search', { query, view, ...selection, filters: { path: searchPath, repo, month, kind }, ...contextMetadata(pb), matchCount: results.length, scannedFiles: data.documents.length, scan, warnings: warningSummary(data.warnings) }),
     scope: scopeHash({ snapshot: data.snapshot, kind: 'aapb.search', query, view, filters }), cursor, pageSize: maxResults, maxChars });
 }
 export async function playbookValidate({ target, view = 'issues', pageSize, maxChars, cursor, recordSource = undefined }) {
@@ -297,70 +316,4 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
 export async function bootstrapRecords(options) {
   const { bootstrapProject } = await import('./bootstrap.mjs');
   return bootstrapProject(options);
-}
-export async function migrateRecords({ target, apply = false, recordSource = undefined }) {
-  const pb = await locatePlaybook(target, recordSource);
-  if (!pb.exists) throw new Error('No records to migrate.');
-  const file = await safePath(pb.directory, 'manifest.json');
-  const original = await statOrNull(file) ? await readBytes(file) : null;
-  const old = original ? JSON.parse(new TextDecoder().decode(original).replace(/^\uFEFF/, '')) : {};
-  if (old.layoutKind === 'minimal') return report('playbook.migrate', { applied: false, operations: [], conflicts: [] });
-  const conflicts = [];
-  const markerFile = await safePath(pb.directory, MARKER);
-  const marker = await statOrNull(markerFile) ? await readJson(markerFile) : null;
-  const entries = managedFiles(marker, pb.name);
-  const entry = entries['manifest.json'];
-  const ownedHash = typeof entry === 'string' ? entry : entry?.sourceHash;
-  if (!original || !ownedHash || sha256(original) !== ownedHash || marker?.source !== 'ai-agent-playbook') {
-    conflicts.push({ path: 'manifest.json', reason: 'Unmanaged or modified layout metadata is preserved. Existing records remain readable without migration.' });
-  }
-  try {
-    await readText(await safePath(pb.directory, 'CURRENT.md'), MAX_FILE_BYTES);
-  } catch {
-    conflicts.push({ path: 'CURRENT.md', reason: 'Create a reviewed, readable UTF-8 text entrypoint within the record size limit before migration; no automatic summary is written.' });
-  }
-  const operations = conflicts.length ? [] : ['manifest.json', MARKER];
-  let backupPath = null;
-  if (apply && operations.length) {
-    backupPath = 'archive/migration-layout-' + Date.now() + '.json';
-    const backup = await safePath(pb.directory, backupPath);
-    const body = JSON.stringify({ ...old, schemaVersion: '2', layoutKind: 'minimal', legacyRecordsPreserved: true }, null, 2) + '\n';
-    const markerBytes = await statOrNull(markerFile) ? await readBytes(markerFile) : null;
-    const nextMarker = { ...marker, schemaVersion: 2, source: 'ai-agent-playbook', files: { ...entries, 'manifest.json': sha256(body) }, legacyManifest: path.relative(pb.directory, backup).replaceAll('\\', '/') };
-    const nextMarkerBody = JSON.stringify(nextMarker, null, 2) + '\n';
-    await writeAtomic(backup, JSON.stringify({ schemaVersion: 1, kind: 'playbook.layout-backup', files: {
-      'manifest.json': { before: original?.toString('base64') ?? null, afterHash: sha256(body) },
-      [MARKER]: { before: markerBytes?.toString('base64') ?? null, afterHash: sha256(nextMarkerBody) }
-    } }, null, 2) + '\n', { exclusive: true });
-    if ((await statOrNull(file) ? sha256(await readBytes(file)) : null) !== (original ? sha256(original) : null)) throw new Error('Manifest changed during migration.');
-    if ((await statOrNull(markerFile) ? sha256(await readBytes(markerFile)) : null) !== (markerBytes ? sha256(markerBytes) : null)) throw new Error('Ownership marker changed during migration.');
-    await writeAtomic(file, body);
-    await writeAtomic(markerFile, nextMarkerBody);
-  }
-  return report('playbook.migrate', { ok: !conflicts.length, writes: apply && operations.length > 0, applied: apply && operations.length > 0, operations, conflicts, backup: backupPath, recordsPreserved: true });
-}
-
-export async function rollbackRecordMigration({ target, backup, apply = false, recordSource = undefined }) {
-  const pb = await locatePlaybook(target, recordSource);
-  const archive = await readJson(await safePath(pb.directory, backup));
-  if (archive.kind !== 'playbook.layout-backup' || archive.schemaVersion !== 1) throw new Error('Invalid layout recovery record.');
-  const operations = [], conflicts = [];
-  for (const name of ['manifest.json', MARKER]) {
-    const item = archive.files?.[name];
-    if (!item || typeof item.before !== 'string') throw new Error('Recovery requires preserved metadata bytes.');
-    const file = await safePath(pb.directory, name), before = Buffer.from(item.before, 'base64');
-    const current = await statOrNull(file) ? await readBytes(file) : null;
-    if (current && sha256(current) === sha256(before)) continue;
-    if (!current || sha256(current) !== item.afterHash) { conflicts.push({ path: name, reason: 'Later changes were preserved.' }); continue; }
-    operations.push({ path: name, beforeHash: sha256(current), content: before });
-  }
-  if (apply && !conflicts.length) {
-    for (const op of operations) {
-      const file = await safePath(pb.directory, op.path);
-      if (sha256(await readBytes(file)) !== op.beforeHash) throw new Error('Metadata changed during rollback.');
-      await writeAtomic(file, op.content);
-    }
-  }
-  const applied = apply && !conflicts.length && operations.length > 0;
-  return report('playbook.rollback', { ok: !conflicts.length, writes: applied, applied, operations: operations.map(({ path }) => path), conflicts });
 }

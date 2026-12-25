@@ -2,9 +2,15 @@
 
 `CURRENT.md` is the place to find the current objective, constraints, verified state, and next action. It should link to detail when that detail matters. A minimal layout reduces duplicate record keeping; it does not require discarding useful history.
 
+## Start by hand
+
+Check for existing records and decide which files are private before writing. For a new project, save the [template](../templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md` and replace its prompts. Try the [handoff example](../examples/continuity/README.md) in a separate folder. Leave shared instructions alone if only you have access to the records. Otherwise you can add this to your project instructions:
+
+> When earlier decisions matter, start at `.ai-agent-playbook/CURRENT.md`. Check the linked evidence against the work. If the goal, decision, result or next step changes, have one writer save evidence first, reread the current state and preserve other edits before updating it. Leave questions read-only unless asked to write.
+
 ## Files created for a new project
 
-`--records minimal` creates the entrypoint and metadata below. `standard`, the new interactive default, also adds worklog and knowledge guides when absent. `--kind workspace` adds explicit member registration.
+Quick setup starts with the first three files for a single project. This is `--records minimal`. Choose `--records standard` for two additional writing guides. A workspace also has a member registry. See [Setup options](commands.md).
 
 ```text
 .ai-agent-playbook/
@@ -16,16 +22,19 @@
   workspace.json                    Workspace registration only
 ```
 
-Bootstrap does not generate a source architecture or an empty contract/workflow tree. Root instructions are preserved by default; `--agents link` can append a short records link or create a small root instruction file. `CURRENT.md` is explicitly user-editable in the new marker; editing it is normal. The manifest and marker let installation/migration identify managed content without treating all nearby files as owned.
+If setup updates an existing file such as Git’s local exclude file or writes a global exclusion, it also keeps a recovery journal under `archive/`. Keep this backup private. The searchable file count omits the ownership file and recovery journals.
+
+If you started by hand, CURRENT.md alone is enough. Do not create the JSON files yourself. Run `aapb records status --json` from the project and check `playbook` and `entrypoint` before editing.
+
+Bootstrap leaves source architecture and optional folders to the project. It preserves root instructions by default. With `--agents link` it can append a records link and brief update rules or create AGENTS.md if absent. The manifest and marker distinguish managed content from user files. You can edit `CURRENT.md` directly.
 
 ## What to write in CURRENT.md
 
 | Section | Useful content | Example |
 | --- | --- | --- |
-| Objective | The active outcome and next concrete step | Add CSV export; next, check the date-column format |
-| Constraints | Decisions that affect this work | Preserve existing column names and row order |
-| Verified state | A fact plus evidence and scope | Export unit tests pass; browser download remains untested |
-| Supporting records | Links to necessary details | The CSV contract and the relevant test report |
+| Goal and scope | Outcome, affected component and constraints | Export orders as CSV, keeping the existing column names and row order |
+| Verified state | Current decision, linked evidence and test limits | Export unit tests pass. Browser download remains untested. |
+| Next check | Action and expected result | Download a sample and compare the date column with the CSV contract |
 
 A next action may be in the objective or its own section. Heading wording can follow the project's language. File paths and actual evidence matter more than a mandatory heading sequence.
 
@@ -35,7 +44,7 @@ For example, create `decisions/csv-export.md` only when the export decision need
 
 Keep current reusable rules and contracts in `knowledge/` with sources, applicable repositories, confirmation dates, and uncertainty. New worklogs live in `worklogs/YYYY-MM/`, with unique dated files containing detailed milestone evidence. Create months and topics when first needed. CURRENT.md links to the relevant records rather than repeating their histories. See [Durable records](durable-records.md) for `worklog new/list`, `knowledge new`, filters, and draft review.
 
-Use the project's established locations for specifications, ADRs (architecture decision records), contracts, plans, verification notes, and handoffs. The [spec-artifacts skill](skill-catalog.md) offers formats; it does not require all of them.
+Leave specifications, plans and test reports in their existing locations. You can keep private notes in `notes/`, reference material in `references/` and old files in `archive/legacy/`. These folders are optional. Ordinary searches may include them. `--scope working` narrows search, but anyone with file access can still read them.
 
 A useful handoff records what changed, the evidence checked, uncertainty, and the next action. Preserve exact commands and source links when they let someone verify a fact. Label generated reports as evidence to review. A historical note is not automatically a current truth, and a successful configuration check is not runtime proof.
 
@@ -51,6 +60,10 @@ Read paths are relative to the selected playbook. Supported text extensions are 
 
 ## Validation and migration
 
+If only `START_HERE.md` exists, bootstrap stops before creating a blank entrypoint. Read the original with `ai-agent-playbook records read --path START_HERE.md`. Use the [migration preview](migration.md) or write a reviewed CURRENT.md beside it and preview setup again. Default reads and validation expect CURRENT.md.
+
+An existing inline playbook link stays in place. If the records markers are broken or duplicated, or the target is stale, inspect AGENTS.md manually. Keep the project rules and correct the link to the selected record root. If the old text only tells readers where to start, add the update rule above when appropriate.
+
 `ai-agent-playbook records validate "<project>" --json` checks document structure, links, and managed-file hashes. A modified managed document in an older layout may be valuable customization. Inspect it; do not overwrite it to obtain a clean result.
 
-Layout migration changes owned metadata and preserves old documents and evidence links. It requires a readable CURRENT.md and unchanged managed metadata; the tool cannot decide whether the prose is up to date. Preview, explicit apply, and guarded rollback are described in [Lifecycle](lifecycle.md). No automatic path relocation or historical summary is performed.
+Existing manual, minimal and standard projects with CURRENT.md normally need no conversion. Review any proposed metadata changes, keep the returned backup and check the [recovery procedure](migration.md) before applying a migration. AAPB cannot determine whether a historical statement is still correct.

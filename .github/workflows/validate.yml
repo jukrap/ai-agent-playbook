@@ -2,35 +2,61 @@ name: Validate
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: validate-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   validate:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
+        node: [22]
+        include:
+          - os: ubuntu-latest
+            node: 18
+          - os: ubuntu-latest
+            node: 26
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          python-version: '3.11'
-      - run: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm run typecheck
       - run: npm test
-      - run: npm run validate:python
       - run: npm run validate:all
-      - name: PowerShell preview compatibility
+      - name: Check compatibility helpers without changing installed skills
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          ./scripts/validate-skills.ps1
+          ./scripts/validate-translations.ps1
           ./scripts/sync-skills.ps1 -WhatIf
-          ./install.ps1 -SkipValidation -WhatIf
-          ./update.ps1 -SkipValidation -WhatIf
+
+  required:
+    name: AAPB validation
+    needs: validate
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every matrix job to pass
+        env:
+          MATRIX_RESULT: ${{ needs.validate.result }}
+        run: test "$MATRIX_RESULT" = success

@@ -1,18 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { testTransport } from './mcp-transport.mjs';
 import { bootstrapRecords } from '../src/records.mjs';
-import { treeSnapshot } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('an isolated copy can read records without MCP dependencies and reports how to enable MCP', async (t) => {
+  const target = await mkdtemp(path.join(os.tmpdir(), 'aapb-core-only-'));
+  t.after(() => rm(target, { recursive: true, force: true }));
+  for (const file of ['package.json', 'src', 'bin']) {
+    await cp(path.join(repoRoot, file), path.join(target, file), { recursive: true });
+  }
+  const run = (...args) => spawnSync(process.execPath, ['bin/aapb.mjs', ...args],
+    { cwd: target, windowsHide: true, encoding: 'utf8', timeout: 10000 });
+  const before = await treeSnapshot(target);
+  const status = run('records', 'status', '--json');
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(JSON.parse(status.stdout).exists, false);
+  const mcp = run('mcp');
+  assert.equal(mcp.status, 1, mcp.stderr);
+  assert.equal(mcp.stdout, '');
+  assert.match(mcp.stderr, /@modelcontextprotocol\/sdk.*zod.*same npm prefix/);
+  assert.deepEqual(await treeSnapshot(target), before);
+});
+
 test('MCP exposes only four bound read-only tools and tool calls do not change files', async () => {
   const target = await mkdtemp(path.join(os.tmpdir(), 'aapb-mcp-'));
   const client = new Client({ name: 'record-test', version: '1.0.0' });
-  const transport = new StdioClientTransport({ command: process.execPath, args: [path.join(repoRoot, 'bin/aapb.mjs'), 'mcp', '--project', target], stderr: 'pipe' });
+  const transport = testTransport([path.join(repoRoot, 'bin/aapb.mjs'), 'mcp', '--project', target]);
   try {
     await bootstrapRecords({ target, repoRoot });
     await writeFile(path.join(target, '.ai-agent-playbook/CURRENT.md'), '# State\nKeep the contract.\n');

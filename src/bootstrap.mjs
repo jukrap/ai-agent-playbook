@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inside, noLinks, projectRoot, readBytes, readText, safePath, sha256, statOrNull } from './fs-safety.mjs';
-import { createWorkspaceConfig, locateLocalPlaybook, resolveRecordContext, validateWorkspaceConfig } from './workspace.mjs';
+import { createWorkspaceConfig, locateLocalPlaybook, PLAYBOOK_NAMES, resolveRecordContext, validateWorkspaceConfig } from './workspace.mjs';
 
 const exec = promisify(execFile);
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -139,6 +139,33 @@ function replaceBlock(original, id, pattern, add, warnings, label) {
   return original + (original && !original.endsWith('\n') ? newline : '') + ownedBlock(id, pattern, newline);
 }
 
+// AGENTS.md belongs to the project. Append once, but never repair an existing block in place.
+function recordsGuidance(original, link, lang, warnings) {
+  const start = '<!-- aapb:records:start -->', end = '<!-- aapb:records:end -->';
+  const markers = original.match(/aapb\s*:\s*records\b/gi) ?? [];
+  const links = [];
+  for (const match of original.matchAll(/\]\([ \t]*<?([^\s()>]+)>?(?:[ \t]+"[^"\r\n]*")?[ \t]*\)/g)) {
+    const target = slash(match[1]).split(/[?#]/, 1)[0].replace(/^\.\//, '');
+    const directory = path.posix.basename(path.posix.dirname(target));
+    if (PLAYBOOK_NAMES.includes(directory.toLowerCase()) && /^(CURRENT|START_HERE)\.md$/i.test(path.posix.basename(target))) {
+      links.push({ target, index: match.index });
+    }
+  }
+  if (markers.length || links.length) {
+    const first = original.indexOf(start), last = original.indexOf(end);
+    const valid = links.length === 1 && links[0].target === link &&
+      (!markers.length || (markers.length === 2 && first >= 0 && first < links[0].index && links[0].index < last));
+    if (!valid) warnings.push(`AGENTS.md records guidance is incomplete, duplicated or points elsewhere. File preserved. Review the markers and link to ${link} manually.`);
+    return null;
+  }
+  const guidance = lang === 'ko'
+    ? `이전 결정이나 진행 상황이 필요하면 [현재 상태](${link})를 읽고 관련 근거와 실제 작업 대상을 대조하세요. 목표·결정·검증 결과·다음 행동 중 하나라도 달라졌을 때만 기록하세요. 주 작업자 한 명이 근거를 먼저 남기고 기존 편집을 다시 확인한 뒤 현재 상태를 갱신하세요. 질문에 답할 때는 요청 없이 기록을 바꾸지 마세요.`
+    : `When prior decisions or progress matter, read [current state](${link}) and check the evidence against the actual work. Write only when the goal, decision, verification result or next action changes. Have one lead writer record evidence first, recheck for other edits, then update the current state. When answering a question, leave records unchanged unless asked.`;
+  const newline = original.includes('\r\n') ? '\r\n' : '\n';
+  const separator = !original ? '' : original.endsWith('\n') ? newline : newline + newline;
+  return separator + [start, guidance, end, ''].join(newline);
+}
+
 function guides(lang) {
   return lang === 'ko' ? {
     'worklogs/README.md': '# 작업 기록\n\n완료한 작업은 `YYYY-MM/` 아래 개별 Markdown 파일로 남깁니다. `aapb worklog new`로 기록을 만들고 목표, 변경, 실제 검증 명령과 결과, 남은 문제를 적습니다. 관련 저장소 ID와 근거 링크를 유지합니다.\n\n지난 기록을 요약으로 덮어쓰지 않습니다. 다음 행동은 [CURRENT.md](../CURRENT.md)에, 반복해서 쓸 결정과 교훈은 [지식 기록](../knowledge/README.md)에 연결합니다. 오래된 `workflows/worklogs/` 기록도 보존합니다.\n',
@@ -181,17 +208,22 @@ async function exclusionLocations(pb, gitInfo) {
   return { locations: result, global };
 }
 
+function recordDefaults(value, workspace) {
+  const defaults = {};
+  if (['en', 'ko'].includes(value?.lang)) defaults.lang = value.lang;
+  if (['minimal', 'standard'].includes(value?.layoutKind)) defaults.records = value.layoutKind;
+  if (['single', 'workspace'].includes(value?.kind)) defaults.kind = value.kind;
+  if (workspace) defaults.kind = 'workspace';
+  return defaults;
+}
+
 /** Read existing choices for the wizard, without changing or claiming ownership of metadata. */
 export async function readBootstrapDefaults(target) {
-  const pb = await resolveRecordContext({ target }), defaults = {};
+  const pb = await resolveRecordContext({ target });
   const manifest = await snapshot(await safePath(pb.directory, 'manifest.json'));
-  if (manifest.bytes !== null) {
-    const value = JSON.parse(textOf(manifest).replace(/^\uFEFF/, ''));
-    if (['en', 'ko'].includes(value.lang)) defaults.lang = value.lang;
-    if (['minimal', 'standard'].includes(value.layoutKind)) defaults.records = value.layoutKind;
-    if (['single', 'workspace'].includes(value.kind)) defaults.kind = value.kind;
-  }
-  if (pb.workspace) { defaults.kind = 'workspace'; defaults.repositories = pb.workspace.config.repositories; }
+  const value = manifest.bytes === null ? null : JSON.parse(textOf(manifest).replace(/^\uFEFF/, ''));
+  const defaults = recordDefaults(value, pb.workspace);
+  if (pb.workspace) defaults.repositories = pb.workspace.config.repositories;
   const gitInfo = await inspectBootstrapGit(pb.root);
   const { locations } = await exclusionLocations(pb, gitInfo);
   const marker = `# >>> ai-agent-playbook exclusions ${sha256(pb.root).slice(0, 24)} >>>`;
@@ -202,8 +234,7 @@ export async function readBootstrapDefaults(target) {
 
 /** Read-only plan. The returned plan is intended for immediate use with applyBootstrapPlan. */
 export async function planBootstrapProject(options) {
-  const selected = normalizeBootstrapOptions(options);
-  const requestedRoot = await projectRoot(selected.target);
+  const requestedRoot = await projectRoot(options.target);
   const context = await resolveRecordContext({ target: requestedRoot });
   const pb = context;
   const gitInfo = await inspectBootstrapGit(pb.root);
@@ -220,6 +251,7 @@ export async function planBootstrapProject(options) {
   };
   const recordPath = (relative) => safePath(pb.directory, relative);
   if (context.workspace && pb.root !== requestedRoot) {
+    const selected = normalizeBootstrapOptions({ ...options, kind: options.kind ?? 'workspace' });
     await inspect(context.workspace.file);
     warnings.push('Registered member uses the existing shared workspace records. Bootstrap choices must be changed from the workspace root; no duplicate local playbook was created.');
     return { pb, requestedRoot, selected: { ...selected, repositories: undefined }, guards, operations, gitInfo, exclusionState: null, explicitExclude: false, preserved: [pb.name, 'workspace.json'], warnings,
@@ -228,7 +260,29 @@ export async function planBootstrapProject(options) {
   const currentEntry = await inspect(await recordPath('CURRENT.md'));
   const manifestEntry = await inspect(await recordPath('manifest.json'));
   const markerEntry = await inspect(await recordPath(MARKER));
+  // Reuse the guarded snapshot. Inheriting a document choice must not implicitly
+  // select an exclusion mode, claim metadata ownership or change the registry.
+  let value;
+  if (manifestEntry.bytes !== null) {
+    try { value = JSON.parse(textOf(manifestEntry).replace(/^\uFEFF/, '')); } catch { /* Keep malformed metadata unchanged. */ }
+  }
+  const saved = recordDefaults(value, context.workspace);
+  const selected = normalizeBootstrapOptions({ ...options, kind: options.kind ?? saved.kind,
+    lang: options.lang ?? saved.lang, records: options.records ?? saved.records });
+  if (context.workspace && selected.kind === 'single') {
+    throw fail('An existing workspace cannot be changed to a single project by bootstrap. Keep --kind workspace or omit --kind.');
+  }
+  if (value?.layoutKind === 'structured') {
+    warnings.push('Structured layout preserved. Bootstrap does not convert an existing structured layout. Preview migration separately with aapb migrate --json.');
+  }
   if (currentEntry.bytes === null) {
+    // Guard absence too. A legacy entrypoint may arrive between planning and apply.
+    if ((await inspect(await recordPath('START_HERE.md'))).bytes !== null) {
+      throw fail(selected.lang === 'ko'
+        ? '기존 START_HERE.md를 먼저 검토하세요. aapb migrate --json으로 이전 계획을 확인하거나 원문을 보존하고 현재 유효한 내용을 CURRENT.md에 정리한 뒤 다시 실행하세요.'
+        : 'Review START_HERE.md first. Preview migration with aapb migrate --json or keep the original and write the current decisions in CURRENT.md before running setup again.',
+      'aapb.bootstrap-legacy-entrypoint');
+    }
     const source = selected.lang === 'ko' ? 'translations/ko/templates/project-playbook/CURRENT.ko.md' : 'templates/project-playbook/CURRENT.md';
     let current = await readText(await safePath(selected.repoRoot ?? PACKAGE_ROOT, source), MAX_BYTES);
     if (selected.records === 'standard') current += selected.lang === 'ko' ? '\n[작업 기록](worklogs/README.md) · [지식 기록](knowledge/README.md)\n' : '\n[Worklogs](worklogs/README.md) · [Knowledge](knowledge/README.md)\n';
@@ -240,11 +294,11 @@ export async function planBootstrapProject(options) {
   else {
     const metadata = {};
     if (options.lang !== undefined) metadata.lang = selected.lang;
-    if (options.records !== undefined) metadata.layoutKind = selected.records;
+    if (options.records !== undefined && value?.layoutKind !== 'structured') metadata.layoutKind = selected.records;
     if (options.kind !== undefined) metadata.kind = selected.kind;
     if (Object.keys(metadata).length) {
-      let value, marker;
-      try { value = JSON.parse(textOf(manifestEntry).replace(/^\uFEFF/, '')); marker = JSON.parse(textOf(markerEntry).replace(/^\uFEFF/, '')); } catch { /* Preserve invalid or unmanaged metadata. */ }
+      let marker;
+      try { marker = JSON.parse(textOf(markerEntry).replace(/^\uFEFF/, '')); } catch { /* Preserve invalid or unmanaged metadata. */ }
       const defaults = { lang: 'en', kind: context.workspace ? 'workspace' : 'single' };
       const changed = Object.entries(metadata).some(([key, next]) => (value?.[key] ?? defaults[key]) !== next);
       if (changed) {
@@ -276,12 +330,10 @@ export async function planBootstrapProject(options) {
     }
   }
   if (selected.agents === 'link') {
-    const file = path.join(pb.root, 'AGENTS.md'), before = await inspect(file), original = textOf(before);
-    const link = `${pb.name}/CURRENT.md`;
-    if (!original.includes(`](${link})`) && !original.includes('<!-- aapb:records:start -->')) {
-      const guidance = selected.lang === 'ko' ? `프로젝트 기록이 필요한 과제는 [현재 상태](${link})부터 확인합니다. 확인한 근거와 다음 행동을 기록합니다.` : `When a task needs project records, start with [current state](${link}). Keep verified evidence and the next action in those records.`;
-      await add(file, original + (original && !original.endsWith('\n') ? '\n' : '') + '\n<!-- aapb:records:start -->\n' + guidance + '\n<!-- aapb:records:end -->\n', 'AGENTS.md', false);
-    } else preserved.push('AGENTS.md');
+    const file = path.join(pb.root, 'AGENTS.md'), before = await inspect(file);
+    const suffix = recordsGuidance(textOf(before), `${pb.name}/CURRENT.md`, selected.lang, warnings);
+    if (suffix === null) preserved.push('AGENTS.md');
+    else await add(file, Buffer.concat([before.bytes ?? Buffer.alloc(0), Buffer.from(suffix)]), 'AGENTS.md', false);
   }
   const explicitExclude = options.exclude !== undefined || Boolean(options.localOnly);
   let exclusion = { mode: selected.exclude, git: Boolean(gitInfo), globalImpact: false, applied: false, reason: null, locations: [] };
@@ -312,8 +364,11 @@ export async function planBootstrapProject(options) {
     if (selected.exclude === 'none') warnings.push('Only unchanged AAPB-owned exclusion blocks are removed. User-authored or other Git ignore rules may still exclude records.');
     if (!gitInfo && selected.exclude !== 'none') warnings.push('This target has no Git worktree; exclusion patterns take effect only in repositories that read the selected file.');
   }
-  if (gitInfo && explicitExclude) {
+  if (gitInfo) {
     const relative = slash(path.relative(gitInfo.topLevel, pb.directory));
+    if (!explicitExclude && await git(gitInfo.topLevel, ['check-ignore', '--quiet', '--no-index', '--', './' + relative + '/'], { optional: true }) === null) {
+      warnings.push('No Git exclusion was selected. Git may include records and recovery backups. Review git status and preview bootstrap --exclude local --dry-run for private records.');
+    }
     const tracked = (await git(gitInfo.topLevel, ['ls-files', '-z', '--', ':(literal)' + relative])).split('\0').filter(Boolean);
     if (tracked.length) warnings.push(`${tracked.length} tracked playbook file(s) remain tracked; ignore rules do not alter the index. Sample: ${tracked.slice(0, 3).join(', ')}`);
   }
@@ -323,7 +378,9 @@ export async function planBootstrapProject(options) {
 async function preflight(plan) {
   const pb = await locateLocalPlaybook(plan.pb.root);
   const context = await resolveRecordContext({ target: plan.requestedRoot });
-  if (context.root !== plan.pb.root || context.directory !== plan.pb.directory) throw fail('Workspace membership changed after bootstrap preflight.', 'aapb.bootstrap-concurrent-edit');
+  if (context.root !== plan.pb.root || context.directory !== plan.pb.directory || context.workspace?.hash !== plan.pb.workspace?.hash) {
+    throw fail('Workspace membership changed after bootstrap preflight.', 'aapb.bootstrap-concurrent-edit');
+  }
   if (pb.directory !== plan.pb.directory || pb.exists !== plan.pb.exists) throw fail('Playbook changed after bootstrap preflight.', 'aapb.bootstrap-concurrent-edit');
   if (json(await inspectBootstrapGit(pb.root)) !== json(plan.gitInfo)) throw fail('Git context changed after bootstrap preflight.', 'aapb.bootstrap-concurrent-edit');
   if (plan.exclusionState && json(await exclusionLocations(pb, plan.gitInfo)) !== json(plan.exclusionState)) throw fail('Git exclusion configuration changed after bootstrap preflight.', 'aapb.bootstrap-concurrent-edit');
@@ -375,7 +432,11 @@ async function writeJournal(file, data, initial = false) {
   } finally { await unlink(temporary).catch((error) => { if (error.code !== 'ENOENT') throw error; }); }
 }
 
-function result(plan, extra = {}) {
+export function needsRecoveryJournal(plan) {
+  return plan.operations.some((op) => op.before.bytes !== null || op.label === 'git-global-exclude');
+}
+
+export function describeBootstrapPlan(plan, extra = {}) {
   return { schemaVersion: '2', kind: 'playbook.bootstrap', ok: true, writes: false, applied: false,
     dryRun: Boolean(plan.selected.dryRun), recordDirectory: plan.pb.directory,
     operations: plan.operations.map((op) => op.label), preserved: plan.preserved, warnings: plan.warnings,
@@ -409,7 +470,7 @@ async function removeEmpty(directories) {
 /** Apply an immediate plan. beforeWrite is an optional deterministic fault/concurrency test seam. */
 export async function applyBootstrapPlan(plan, { beforeWrite = undefined } = {}) {
   await preflight(plan);
-  if (plan.selected.dryRun || !plan.operations.length) return result(plan);
+  if (plan.selected.dryRun || !plan.operations.length) return describeBootstrapPlan(plan);
   const created = [];
   const journalFile = await safePath(plan.pb.directory, 'archive/bootstrap-' + randomUUID() + '.json');
   const journal = { schemaVersion: 1, source: 'ai-agent-playbook-bootstrap', root: plan.pb.root, playbook: plan.pb.name, status: 'prepared', applied: [], pending: null, createdDirectories: created,
@@ -423,6 +484,11 @@ export async function applyBootstrapPlan(plan, { beforeWrite = undefined } = {})
     await writeJournal(journalFile, journal, true); started = true;
     for (const [index, op] of plan.operations.entries()) {
       if (beforeWrite) await beforeWrite({ index, path: op.file, label: op.label });
+      if (op.label === 'CURRENT.md') {
+        // Do not shadow a handoff restored while the setup journal was being prepared.
+        const legacy = plan.guards.find((entry) => entry.file === path.join(plan.pb.directory, 'START_HERE.md'));
+        if (legacy) await unchanged(legacy);
+      }
       await unchanged(op.before);
       journal.pending = index; await writeJournal(journalFile, journal);
       await replaceFile(op.file, op.after, op.before, created);
@@ -443,9 +509,9 @@ export async function applyBootstrapPlan(plan, { beforeWrite = undefined } = {})
     throw Object.assign(fail('Bootstrap failed: ' + error.message + (conflicts.length ? '. Recovery journal: ' + journalFile : '. Applied changes were rolled back.'), error.code ?? 'aapb.bootstrap-transaction-failed'),
       { cause: error, rolledBack: !conflicts.length, recovery: conflicts.length ? journalFile : null, conflicts });
   }
-  const backupNeeded = plan.operations.some((op) => op.before.bytes !== null || op.label === 'git-global-exclude');
+  const backupNeeded = needsRecoveryJournal(plan);
   if (!backupNeeded) { await unlink(journalFile); await removeEmpty(created.filter((dir) => dir === path.dirname(journalFile))); }
-  return result(plan, { writes: true, applied: true, exclusion: { ...plan.exclusion, applied: !plan.exclusion.reason && plan.operations.some((op) => op.label.startsWith('git-')) }, ...(backupNeeded ? { backup: journalFile } : {}) });
+  return describeBootstrapPlan(plan, { writes: true, applied: true, exclusion: { ...plan.exclusion, applied: !plan.exclusion.reason && plan.operations.some((op) => op.label.startsWith('git-')) }, ...(backupNeeded ? { backup: journalFile } : {}) });
 }
 
 export async function bootstrapProject(options) {

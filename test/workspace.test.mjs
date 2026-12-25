@@ -4,7 +4,7 @@ import fs, { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink, realpath
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
-import { createWorkspaceConfig, validateWorkspaceConfig, locateLocalPlaybook, resolveRecordContext, resolveCodeTarget, discoverRepositories, runWorkspace } from '../src/workspace.mjs';
+import { createWorkspaceConfig, validateWorkspaceConfig, locateLocalPlaybook, resolveRecordContext, discoverRepositories, runWorkspace } from '../src/workspace.mjs';
 
 async function fixture(t) {
   const parent = await realpath(os.tmpdir());
@@ -29,11 +29,11 @@ test('12 repositories resolve shared records from parent, member and nested sour
     const source = path.join(w.root, repo.path, 'src'); await mkdir(source);
     const ctx = await resolveRecordContext({ target: source });
     assert.equal(ctx.activeRepo.id, repo.id); assert.equal(ctx.directory, w.pb);
-    assert.equal(await resolveCodeTarget({ target: source }), path.join(w.root, repo.path));
+    assert.equal((await resolveRecordContext({ target: source, recordSource: 'repo:' + repo.id })).root, path.join(w.root, repo.path));
   }
-  await assert.rejects(resolveCodeTarget({ target: w.root }), /Select one repository/);
-  assert.equal(await resolveCodeTarget({ target: w.root, repo: 'ios-d' }), path.join(w.root, 'repos', 'ios-d'));
-  await assert.rejects(resolveCodeTarget({ target: w.root, repo: 'foreign' }), /Unknown/);
+  assert.equal((await resolveRecordContext({ target: w.root })).activeRepo, null);
+  assert.equal((await resolveRecordContext({ target: w.root, recordSource: 'repo:ios-d' })).root, path.join(w.root, 'repos', 'ios-d'));
+  await assert.rejects(resolveRecordContext({ target: w.root, recordSource: 'repo:foreign' }), /Unknown/);
 });
 test('unregistered siblings remain isolated and local legacy records require explicit selection', async (t) => {
   const w = await workspace(t), child = path.join(w.root, w.repos[0].path), legacy = path.join(child, '.ai-playbook');
@@ -59,7 +59,7 @@ test('linked member paths and linked metadata cannot expand the workspace', asyn
   const w = await workspace(t), outside = await fixture(t);
   await symlink(outside, path.join(w.root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
   await writeFile(path.join(w.pb, 'workspace.json'), JSON.stringify(createWorkspaceConfig([{ id: 'escape', path: 'escape' }])));
-  await assert.rejects(resolveCodeTarget({ target: w.root, repo: 'escape' }), /link|junction/);
+  await assert.rejects(resolveRecordContext({ target: w.root, recordSource: 'repo:escape' }), /link|junction/);
 });
 test('registry changes preview, retain a recovery copy and never delete member records', async (t) => {
   const w = await workspace(t), file = path.join(w.pb, 'workspace.json'), before = await readFile(file, 'utf8');

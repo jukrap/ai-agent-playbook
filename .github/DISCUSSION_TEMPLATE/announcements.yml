@@ -1,7 +1,4 @@
-name: Announcement
-description: Share a release announcement or project update.
 title: "[Announcement] "
-labels: ["announcement"]
 body:
   - type: markdown
     attributes:

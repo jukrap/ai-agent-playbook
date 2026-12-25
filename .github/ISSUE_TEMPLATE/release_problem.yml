@@ -1,13 +1,13 @@
 name: Release or install problem
 description: Report npm install, npx, GitHub Release, version, or migration problems.
 title: "release: "
-labels: ["release", "needs-triage"]
+labels: ["bug"]
 body:
   - type: input
     id: version
     attributes:
       label: Version
-      placeholder: "0.5.0"
+      placeholder: "2.0.0"
     validations:
       required: true
   - type: dropdown
@@ -19,8 +19,8 @@ body:
         - npx command
         - global aapb command
         - GitHub Release
-        - migrate path
-        - Python engine setup
+        - Record migration or recovery
+        - Optional MCP dependencies
         - Other
     validations:
       required: true
@@ -28,7 +28,7 @@ body:
     id: commands
     attributes:
       label: Commands run
-      description: Paste sanitized commands and output.
+      description: Replace personal paths and credentials with placeholders. Never upload records, backups or security details.
       render: shell
     validations:
       required: true
@@ -40,7 +40,7 @@ body:
         OS:
         Node:
         npm:
-        Python:
+
   - type: textarea
     id: impact
     attributes:

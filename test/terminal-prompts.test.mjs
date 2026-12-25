@@ -9,7 +9,7 @@ class FakeTTY extends Writable {
   constructor() { super(); this.isTTY = true; this.columns = 100; this.rows = 24; this.chunks = []; }
   _write(chunk, encoding, callback) { this.chunks.push(chunk.toString()); callback(); }
   get text() { return this.chunks.join(''); }
-  get frame() { return this.chunks.findLast((chunk) => /^q (cancel|취소)/.test(chunk)) ?? ''; }
+  get frame() { return this.chunks.findLast((chunk) => /^(q|Ctrl\+C) (cancel|취소)/.test(chunk)) ?? ''; }
 }
 const down = '\x1b[B', up = '\x1b[A', enter = '\r', esc = '\x1b';
 const choice = (value, extra = {}) => ({ value, label: `Repository ${value}`, ...extra });
@@ -175,7 +175,7 @@ test('back/rescan keys are inactive unless enabled', async (t) => {
 });
 
 for (const [name, abort] of [
-  ['q', (f) => f.send('q')], ['q during search', (f) => f.send('/q')],
+  ['q', (f) => f.send('q')], ['Ctrl+C during search', (f) => f.send('/q\x03')],
   ['Ctrl+C', (f) => f.send('\x03')], ['Ctrl+D', (f) => f.send('\x04')],
   ['EOF', (f) => f.input.end()], ['input close', (f) => f.input.destroy()],
   ['input error', (f) => f.input.emit('error', new Error('disconnected'))],
@@ -187,6 +187,16 @@ for (const [name, abort] of [
   await abort(f);
   assert.equal(await pending, null);
   assert.equal(await f.prompt.ask(question()), null);
+  f.assertClean();
+});
+
+test('q in a repository search is literal text', async (t) => {
+  const f = fixture(t);
+  const pending = f.prompt.ask(question({ choices: [choice('api'), choice('queue')] }));
+  await f.send('/queue');
+  assert.match(f.output.frame, /Search: queue/);
+  await f.send(down + enter);
+  assert.equal(await pending, 'queue');
   f.assertClean();
 });
 

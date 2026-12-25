@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { lstat, realpath, readdir, open, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
+import { lstat, realpath, open, mkdir, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -88,29 +88,4 @@ export async function writeAtomic(file, content, { exclusive = false, beforeRepl
     if (beforeReplace !== undefined) await beforeReplace();
     await rename(temp, file);
   } finally { await unlink(temp).catch((e) => { if (e.code !== 'ENOENT') throw e; }); }
-}
-export async function treeSnapshot(root, { maxFiles = 4000, maxBytes = 32_000_000, exclude = [] } = {}) {
-  await noLinks(root);
-  if (!await statOrNull(root)) return null;
-  const files = {};
-  let bytes = 0;
-  async function walk(dir) {
-    const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-    for (const entry of entries) {
-      const file = path.join(dir, entry.name);
-      if (entry.isSymbolicLink()) throw new Error('Refusing a linked tree entry: ' + file);
-      if (entry.isDirectory()) await walk(file);
-      else if (entry.isFile()) {
-        const rel = path.relative(root, file).replaceAll('\\', '/');
-        const content = await readBytes(file, maxBytes);
-        bytes += content.length;
-        if (bytes > maxBytes || Object.keys(files).length >= maxFiles) throw new Error('Tree exceeds snapshot limits.');
-        files[rel] = sha256(content);
-      } else throw new Error('Unsupported filesystem entry: ' + file);
-    }
-  }
-  await walk(root);
-  const signature = (names) => sha256(names.sort().map((name) => name + '=' + files[name]).join('\n'));
-  const legacyNames = Object.keys(files).filter((name) => !exclude.includes(name)).sort((a, b) => a.localeCompare(b));
-  return { files, bytes, hash: signature(Object.keys(files).filter((name) => !exclude.includes(name))), legacyHash: sha256(legacyNames.map((name) => name + '=' + files[name]).join('\n')), treeHash: signature(Object.keys(files)) };
 }

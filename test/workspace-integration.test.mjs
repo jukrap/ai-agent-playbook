@@ -5,11 +5,12 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { testTransport } from './mcp-transport.mjs';
 import { runCli } from '../src/cli.mjs';
 import { bootstrapRecords, playbookSearch, playbookStatus } from '../src/records.mjs';
 import { createWorklog, listWorklogs } from '../src/record-authoring.mjs';
-import { treeSnapshot } from '../src/fs-safety.mjs';
+import { sha256 } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 const packageRoot = process.cwd();
 
 async function cli(args, cwd) {
@@ -23,11 +24,8 @@ async function fixture(t) {
   const ids = ['pc-web', 'webview-a', 'webview-b', 'webview-c', 'android-a', 'android-b', 'android-c', 'android-d', 'ios-a', 'ios-b', 'ios-c', 'ios-d'];
   for (const id of ids) {
     const repo = path.join(root, id);
-    await mkdir(path.join(repo, 'src'), { recursive: true });
+    await mkdir(repo);
     execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
-    await writeFile(path.join(repo, 'src', 'index.js'), 'wanted(1);\n');
-    await writeFile(path.join(repo, 'src', 'ignored.js'), 'wanted(2);\n');
-    await writeFile(path.join(repo, '.gitignore'), 'src/ignored.js\n');
   }
   await bootstrapRecords({ target: path.join(root, 'pc-web'), repoRoot: packageRoot, records: 'standard' });
   await writeFile(path.join(root, 'pc-web', '.ai-agent-playbook', 'CURRENT.md'), '# Legacy repository evidence\n');
@@ -55,21 +53,18 @@ test('argument bootstrap, record authoring and repo-filtered reads work across t
   assert.equal(found.value.results[0].path, a.value.path);
   assert.equal((await cli(['worklog', 'list', '--month', '2026-09', '--repo', 'android-a'], root)).value.items.length, 1);
   assert.equal((await cli(['records', 'search', '--query', 'Shared goal', '--kind', 'current'], root)).value.results.length, 1);
-  assert.equal((await cli(['ast', 'search', '--lang', 'javascript', '--pattern', 'wanted($VALUE)', '--path', 'src'], root)).code, 1);
-  const ast = await cli(['ast', 'search', '--repo', 'pc-web', '--lang', 'javascript', '--pattern', 'wanted($VALUE)', '--path', 'src'], root);
-  assert.equal(ast.code, 0, JSON.stringify(ast.value));
-  assert.equal(ast.value.page.totalItems, 1); assert.equal(ast.value.scan.sourceMode, 'git');
-  assert.equal((await cli(['forge', 'status'], root)).code, 1);
-  assert.equal((await cli(['forge', 'status', '--repo', 'pc-web'], root)).code, 0);
+  const local = await cli(['records', 'search', '--scope', 'working', '--record-source', 'repo:pc-web', '--query', 'Legacy repository evidence'], root);
+  assert.equal(local.value.matchCount, 1);
+  assert.equal((await cli(['records', 'search', '--scope', 'working', '--query', 'Legacy repository evidence'], member)).value.matchCount, 0);
 });
 
-test('actual MCP keeps five tools, selects existing local records explicitly and rejects unrelated repositories without writes', async (t) => {
+test('actual MCP keeps four tools, selects existing local records explicitly and rejects unrelated repositories without writes', async (t) => {
   const { root } = await fixture(t), before = await treeSnapshot(root);
   const client = new Client({ name: 'workspace-test', version: '1' });
-  const transport = new StdioClientTransport({ command: process.execPath, args: [path.join(packageRoot, 'bin/aapb.mjs'), 'mcp', '--with-ast'], cwd: path.join(root, 'pc-web'), stderr: 'pipe' });
+  const transport = testTransport([path.join(packageRoot, 'bin/aapb.mjs'), 'mcp'], path.join(root, 'pc-web'));
   try {
     await client.connect(transport);
-    assert.deepEqual((await client.listTools()).tools.map(t => t.name).sort(), ['aapb_ast_search', 'aapb_read', 'aapb_search', 'aapb_status', 'aapb_validate']);
+    assert.deepEqual((await client.listTools()).tools.map(t => t.name).sort(), ['aapb_read', 'aapb_search', 'aapb_status', 'aapb_validate']);
     const read = await client.callTool({ name: 'aapb_read', arguments: {} });
     assert.match(read.structuredContent.content, /Shared goal/);
     const local = await client.callTool({ name: 'aapb_read', arguments: { recordSource: 'repo:pc-web' } });
@@ -78,25 +73,21 @@ test('actual MCP keeps five tools, selects existing local records explicitly and
     assert.equal(bad.isError, true);
     const search = await client.callTool({ name: 'aapb_search', arguments: { query: 'lifetime', kind: 'current' } });
     assert.equal(search.structuredContent.results.length, 1);
-    const ast = await client.callTool({ name: 'aapb_ast_search', arguments: { repo: 'webview-a', lang: 'javascript', pattern: 'wanted($VALUE)', path: 'src' } });
-    assert.equal(ast.isError, false); assert.equal(ast.structuredContent.page.totalItems, 1);
     const validation = await client.callTool({ name: 'aapb_validate', arguments: {} });
     assert.equal(validation.structuredContent.runtimeVerified, false);
   } finally { await client.close(); }
   assert.deepEqual(await treeSnapshot(root), before);
 });
 
-test('ambient Git overrides cannot redirect selected AST or Forge repository', async (t) => {
+test('ambient Git overrides cannot redirect a record operation to another member', async (t) => {
   const { root } = await fixture(t), selected = path.join(root, 'pc-web'), other = path.join(root, 'android-a');
-  execFileSync('git', ['-C', selected, 'remote', 'add', 'origin', 'https://github.com/example/selected.git'], { windowsHide: true });
-  execFileSync('git', ['-C', other, 'remote', 'add', 'origin', 'https://github.com/example/other.git'], { windowsHide: true });
   const before = { dir: process.env.GIT_DIR, worktree: process.env.GIT_WORK_TREE };
   process.env.GIT_DIR = path.join(other, '.git'); process.env.GIT_WORK_TREE = other;
   try {
-    const forge = await cli(['forge', 'status', '--repo', 'pc-web'], root);
-    assert.equal(forge.code, 0); assert.match(JSON.stringify(forge.value.repository), /selected/); assert.doesNotMatch(JSON.stringify(forge.value.repository), /other/);
-    const ast = await cli(['ast', 'search', '--repo', 'pc-web', '--path', 'src', '--lang', 'javascript', '--pattern', 'wanted($VALUE)'], root);
-    assert.equal(ast.code, 0, JSON.stringify(ast.value)); assert.equal(ast.value.page.totalItems, 1);
+    const status = await cli(['records', 'status'], selected);
+    assert.equal(status.code, 0);
+    assert.equal(status.value.workspace.activeRepo, 'pc-web');
+    assert.match((await cli(['records', 'read', '--record-source', 'repo:pc-web'], selected)).value.content, /Legacy repository evidence/);
   } finally {
     if (before.dir === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = before.dir;
     if (before.worktree === undefined) delete process.env.GIT_WORK_TREE; else process.env.GIT_WORK_TREE = before.worktree;
@@ -149,14 +140,21 @@ test('repository cursors cannot cross workspace roots with identical registries'
 
 test('explicit member layout migration and rollback never mutate shared records', async (t) => {
   const { root, pb } = await fixture(t), child = path.join(root, 'pc-web', '.ai-agent-playbook');
-  const standard = await readFile(path.join(child, 'manifest.json'), 'utf8');
+  const standard = await cli(['migrate', '--record-source', 'repo:pc-web', '--apply'], root);
+  assert.equal(standard.code, 0);
+  assert.equal(standard.value.applied, false);
+  const old = '{"schemaVersion":"1","layoutKind":"structured"}\n';
+  await writeFile(path.join(child, 'manifest.json'), old);
+  await writeFile(path.join(child, '.ai-agent-playbook-install.json'), JSON.stringify({
+    source: 'ai-agent-playbook', files: { 'manifest.json': sha256(old) }
+  }));
   const before = await treeSnapshot(pb);
-  const moved = await cli(['migrate', 'layout', '--record-source', 'repo:pc-web', '--apply'], root);
+  const moved = await cli(['migrate', '--record-source', 'repo:pc-web', '--apply'], root);
   assert.equal(moved.code, 0, JSON.stringify(moved.value)); assert.equal(moved.value.applied, true);
   assert.equal(JSON.parse(await readFile(path.join(child, 'manifest.json'), 'utf8')).layoutKind, 'minimal');
   assert.deepEqual(await treeSnapshot(pb), before);
   const restored = await cli(['migrate', 'rollback', '--record-source', 'repo:pc-web', '--backup', moved.value.backup, '--apply'], root);
-  assert.equal(restored.code, 0); assert.equal(await readFile(path.join(child, 'manifest.json'), 'utf8'), standard);
+  assert.equal(restored.code, 0); assert.equal(await readFile(path.join(child, 'manifest.json'), 'utf8'), old);
   assert.deepEqual(await treeSnapshot(pb), before);
 });
 

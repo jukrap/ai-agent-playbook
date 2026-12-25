@@ -1,7 +1,7 @@
 name: Documentation issue
 description: Report confusing, missing, stale, or mistranslated documentation.
 title: "docs: "
-labels: ["documentation", "needs-triage"]
+labels: ["documentation"]
 body:
   - type: input
     id: page

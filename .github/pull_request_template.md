@@ -1,26 +1,34 @@
 ## Summary
-- Describe the change in 1-3 bullets.
 
-## Related Issues
-- None
+Explain the problem and the result for someone resuming a project.
+
+## Related issues
+
+Link the issues or decisions this change addresses.
 
 ## Changes
-- List the main behavior, structure, or documentation changes.
 
-## Migration Notes
-- None
+Describe affected commands, records, templates and user-facing behavior.
 
-## Risk
-- Low
-- Reason:
+## Migration and risks
+
+Identify files that may change, what remains untouched and how to recover. Mention affected older layouts or client settings where relevant.
 
 ## Verification
-- [ ] Local validation
-- [ ] GitHub Actions
-- [ ] Package dry-run, if release-facing files changed
+
+List commands, results and remaining limits. Mark applicable checks only after they pass.
+
+- [ ] Local checks and tests
+- [ ] English and Korean behavior and links reviewed
+- [ ] CI checks on supported platforms
+- [ ] Archive and isolated install checked for release-facing changes
+- [ ] Migration preview, apply and rollback tested on disposable records
+- [ ] Core CLI without optional peers and read-only MCP with peers tested separately
 
 ## Rollback
-- Revert the merge commit or publish a follow-up patch release if this has already shipped.
 
-## Screenshots or Media
-- None
+Explain how to revert the code and how to handle records already changed. Keep private files and local paths out of the PR.
+
+## Screenshots or media
+
+Attach examples if they help reviewers.

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, readFile, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runCli } from '../src/cli.mjs';
 import { execFileSync } from 'node:child_process';
-import { treeSnapshot } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 const repoRoot = process.cwd();
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'aapb-cli-'));
@@ -17,15 +17,65 @@ async function cli(args, cwd) {
   const code = await runCli(args, { cwd, repoRoot, stdout: { write: (s) => { out += s; } }, stderr: { write: (s) => { err += s; } } });
   return { code, out, err, value: (() => { try { return JSON.parse(out); } catch { return null; } })() };
 }
-test('retired commands never run legacy flags or mutate project records', async (t) => {
+test('retired commands never run old flags, install a fallback or mutate project records', async (t) => {
   const root = await fixture(t), before = await treeSnapshot(root);
-  for (const name of ['automation', 'run', 'graph', 'write-gate']) {
+  for (const name of ['skills', 'catalog', 'forge', 'ast', 'writing', 'runtime', 'qa', 'operator', 'managed', 'contracts', 'doctor', 'layout', 'context']) {
     const r = await cli([name, 'start', root, '--apply', '--unknown-legacy-flag', '--json'], root);
-    assert.equal(r.code, 2); assert.equal(r.value.writes, false);
-    assert.match(r.value.recovery, /@0\.5\.11/); assert.equal(r.value.automaticFallback, false);
+    assert.equal(r.code, 2, name);
+    assert.equal(r.value.writes, false);
+    assert.match(r.value.message, /ai-agent-playbook@1\.3\.0/);
+    assert.equal(r.value.automaticFallback, false);
+  }
+  const layout = await cli(['migrate', 'layout', '--to', 'minimal', '--apply', '--json'], root);
+  assert.equal(layout.code, 2);
+  assert.match(layout.value.message, /migrate \[project\]/);
+  for (const args of [['skills', 'install', '--profile', 'development'], ['migrate', 'layout', '--to', 'minimal']]) {
+    const first = await cli(['--json', '--project', root, ...args], root);
+    assert.equal(first.code, 2);
+    assert.deepEqual(first, await cli([...args, '--project', root, '--json'], root));
   }
   assert.deepEqual(await treeSnapshot(root), before);
 });
+
+test('a positional path and --project cannot silently redirect reads or writes', async (t) => {
+  const parent = await fixture(t);
+  await mkdir(path.join(parent, 'other'));
+  const before = await treeSnapshot(parent);
+  for (const args of [
+    ['bootstrap', '.', '--project', 'other'],
+    ['--project', 'other', 'records', 'read', '.'],
+    ['migrate', 'rollback', 'other', '--project', '.', '--apply', '--backup', 'x'],
+    ['bootstrap', '.', '--project', '.']
+  ]) {
+    const result = await cli([...args, '--json'], parent);
+    assert.equal(result.code, 1);
+    assert.match(result.value.message, /positional project path or --project/);
+    assert.deepEqual(await treeSnapshot(parent), before);
+  }
+});
+
+test('unsupported options and conflicting write modes fail before touching a project', async (t) => {
+  const root = await fixture(t), before = await treeSnapshot(root);
+  for (const args of [
+    ['bootstrap', '--apply'], ['bootstrap', '--yes', '--interactive'],
+    ['bootstrap', '--records', 'minimal', '--records', 'standard'],
+    ['bootstrap', 'unexpected', 'extra'], ['bootstrap', '--project', ''],
+    ['records', 'read', '--month', '2026-12'], ['records', 'validate', '--apply'],
+    ['records', 'search', '--query', 'x', '--scope', 'other'],
+    ['workspace', 'add', '--apply', '--dry-run'], ['workspace', 'list', '--apply'],
+    ['knowledge', 'new', '--date', '2026-12-01'], ['worklog', 'new', '--scope', 'working'],
+    ['migrate', '--apply', '--dry-run'], ['migrate', '--backup', 'x'],
+    ['migrate', 'rollback', '--apply'], ['migrate', 'bootstrap-rollback', '--apply'],
+    ['mcp', '--with-ast']
+  ]) {
+    const result = await cli([...args, '--json'], root);
+    assert.equal(result.code, 1, args.join(' '));
+    assert.equal(result.value.ok, false);
+    assert.doesNotMatch(result.out, /No records|Cannot find module/);
+  }
+  assert.deepEqual(await treeSnapshot(root), before);
+});
+
 test('public CLI bootstraps and reads records, rejecting missing options and traversal', async (t) => {
   const root = await fixture(t);
   assert.equal((await cli(['bootstrap', root, '--json'], root)).code, 0);
@@ -57,68 +107,183 @@ test('omitted project uses the supplied working directory and previews do not wr
   assert.equal((await cli(['records', 'validate', '--json'], root)).value.ok, true);
   const selected = await cli(['records', 'read', '--project', '한글 프로젝트', '--json'], parent);
   assert.equal(selected.value.content, await readFile(current, 'utf8'));
-  assert.equal((await cli(['records', 'read', 'unused-positional-path', '--project', '한글 프로젝트', '--json'], parent)).value.content, selected.value.content);
   assert.deepEqual(await treeSnapshot(root), snapshot);
   assert.equal((await cli(['records', 'status', '--json'], parent)).value.exists, false);
   const nested = path.join(root, 'nested');
   await mkdir(nested);
   assert.equal((await cli(['records', 'status', '--json'], nested)).value.exists, false);
 });
-test('optional writing fidelity reports changed numeric and URL evidence without modifying files', async (t) => {
-  const root = await fixture(t);
-  await writeFile(path.join(root, 'before.md'), '배포 시 12초 동안 대기합니다. https://example.com/a 에서 확인하세요.\n');
-  await writeFile(path.join(root, 'after.md'), '배포 시 20초 동안 대기합니다. https://example.com/b 에서 확인하세요.\n');
-  const before = await treeSnapshot(root);
-  const r = await cli(['writing','fidelity-check',root,'--before','before.md','--after','after.md','--lang','ko','--json'], root);
-  assert.equal(r.err, ''); assert.ok(r.value);
-  assert.match(JSON.stringify(r.value), /12|20/);
-  assert.equal(r.value.reviewRequired, true);
-  assert.deepEqual(await treeSnapshot(root), before);
-});
-test('writing reports honor the selected root and reject a root outside the project', async (t) => {
-  const root = await fixture(t);
-  await mkdir(path.join(root, 'selected'));
-  await writeFile(path.join(root, 'selected/note.md'), 'Selected text.');
-  await writeFile(path.join(root, 'unrelated.md'), 'Unrelated text.');
-  const before = await treeSnapshot(root);
-  const result = await cli(['writing', 'naturalness-report', root, '--root', 'selected', '--json'], root);
-  assert.equal(result.code, 0);
-  assert.equal(result.value.root, 'selected');
-  assert.deepEqual(result.value.files.map((f) => f.path), ['selected/note.md']);
-  assert.equal((await cli(['writing', 'naturalness-report', root, '--root', '..', '--json'], root)).code, 1);
-  assert.deepEqual(await treeSnapshot(root), before);
-});
-test('advisory checks reject ancestor junctions without reading outside the project', async (t) => {
-  const root = await fixture(t), outside = await fixture(t);
-  await mkdir(path.join(outside, 'texts'));
-  await writeFile(path.join(outside, 'texts/note.md'), 'Outside evidence 12. https://example.com/private');
-  await writeFile(path.join(outside, 'texts/view.css'), '.view { border-radius: 12px; }');
-  await symlink(outside, path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
-  const before = await treeSnapshot(outside);
-  for (const args of [
-    ['writing', 'naturalness-check', root, '--path', 'linked/texts/note.md'],
-    ['writing', 'naturalness-report', root, '--root', 'linked/texts'],
-    ['writing', 'fidelity-check', root, '--before', 'linked/texts/note.md', '--after', 'linked/texts/note.md'],
-    ['qa', 'ui-genericity-scan', root, '--root', 'linked/texts']
-  ]) {
-    const result = await cli([...args, '--json'], root);
-    assert.equal(result.code, 1, args.join(' '));
-    assert.equal(result.value.ok, false);
-    assert.doesNotMatch(result.out, /Outside evidence/);
+
+test('migration defaults to a preview and accepts a reserved folder name through --project', async (t) => {
+  const parent = await fixture(t);
+  const root = path.join(parent, 'layout');
+  await mkdir(root);
+  assert.equal((await cli(['bootstrap', root, '--records', 'standard', '--json'], parent)).code, 0);
+  const before = await treeSnapshot(parent);
+  for (const args of [['--project', 'layout'], [root], [root, '--dry-run'], [root, '--apply']]) {
+    const result = await cli(['migrate', ...args, '--json'], parent);
+    assert.equal(result.code, 0, result.out);
+    assert.equal(result.value.writes, false);
+    assert.deepEqual(await treeSnapshot(parent), before);
   }
-  assert.deepEqual(await treeSnapshot(outside), before);
 });
-test('release metadata, copyable templates and selected skill references agree', async () => {
+
+test('migrate and rollback require explicit apply, preserve the source and refuse later edits', async (t) => {
+  const root = await fixture(t), records = path.join(root, '.ai-agent-playbook');
+  await mkdir(records);
+  const old = path.join(records, 'START_HERE.md'), current = path.join(records, 'CURRENT.md');
+  const original = '결정 내용은 검토가 필요합니다.\n';
+  await writeFile(old, original);
+  const migrate = (...args) => cli(['migrate', ...args, '--json'], root);
+  const before = await treeSnapshot(root);
+  const preview = await migrate();
+  assert.equal(preview.code, 0, preview.out);
+  assert.equal(preview.value.writes, false);
+  assert.deepEqual(await treeSnapshot(root), before);
+  const applied = await migrate('--apply');
+  assert.equal(applied.code, 0, applied.out);
+  assert.equal(applied.value.writes, true);
+  assert.match(await readFile(current, 'utf8'), /START_HERE\.md/);
+  const backup = applied.value.backup;
+  const staged = await treeSnapshot(root);
+  const rollback = await migrate('rollback', '--backup', backup);
+  assert.equal(rollback.code, 0, rollback.out);
+  assert.equal(rollback.value.writes, false);
+  assert.deepEqual(await treeSnapshot(root), staged);
+  assert.equal((await migrate('rollback', '--backup', backup, '--apply')).value.writes, true);
+  await assert.rejects(readFile(current), { code: 'ENOENT' });
+  assert.equal(await readFile(old, 'utf8'), original);
+
+  const second = await migrate('--apply');
+  assert.equal(second.code, 0, second.out);
+  await writeFile(current, 'User edit.\n');
+  const edited = await treeSnapshot(root);
+  const conflict = await migrate('rollback', '--backup', second.value.backup, '--apply');
+  assert.equal(conflict.code, 1);
+  assert.equal(conflict.value.writes, false);
+  assert.deepEqual(await treeSnapshot(root), edited);
+});
+
+test('both names use the same versioned entrypoint and help advertises only supported commands', async () => {
   const pkg = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
   assert.match(pkg.version, /^\d+\.\d+\.\d+(?:-next\.\d+)?$/);
   assert.deepEqual(pkg.bin, { 'ai-agent-playbook': 'bin/aapb.mjs', aapb: 'bin/aapb.mjs' });
-  const pythonVersion = (await readFile(path.join(repoRoot, 'pyproject.toml'), 'utf8')).match(/^version = "([^"]+)"/m)?.[1];
-  assert.equal(pythonVersion, pkg.version.replace(/-next\.(\d+)$/, '.dev$1'));
-  const pythonModuleVersion = (await readFile(path.join(repoRoot, 'engines/python/ai_agent_playbook_engine/__init__.py'), 'utf8')).match(/^__version__ = "([^"]+)"/m)?.[1];
-  assert.equal(pythonModuleVersion, pythonVersion);
-  const { skillCatalog } = await import('../src/catalog/selection.mjs');
-  for (const skill of await skillCatalog({ repoRoot })) {
-    const body = await readFile(path.join(skill.directory, 'SKILL.md'), 'utf8');
-    for (const match of body.matchAll(/\]\((references\/[^)]+)\)/g)) await readFile(path.join(skill.directory, match[1]));
+  assert.equal((await cli(['--version'], repoRoot)).out.trim(), pkg.version);
+  const help = (await cli(['--help'], repoRoot)).out;
+  assert.match(help, /migrate \[project\]/);
+  assert.match(help, /--scope working/);
+  assert.doesNotMatch(help, /skills install|forge sync|ast search|--with-ast|runtime python-status|migrate layout/);
+});
+
+test('the short introduction and focused help are read-only, including help for write commands', async (t) => {
+  const root = await fixture(t), before = await treeSnapshot(root);
+  const intro = await cli([], root);
+  assert.equal(intro.code, 0);
+  assert.match(intro.out, /aapb bootstrap --dry-run/);
+  assert.ok(intro.out.split('\n').length <= 20);
+  const group = await cli(['records'], root);
+  assert.match(group.out, /records status/);
+  assert.match(group.out, /records search/);
+  assert.doesNotMatch(group.out, /workspace remove/);
+  for (const action of ['bootstrap', 'workspace list', 'workspace add', 'workspace remove', 'workspace check',
+    'records read', 'records status', 'records search', 'records validate', 'knowledge new', 'worklog new',
+    'worklog list', 'migrate', 'migrate rollback', 'migrate bootstrap-rollback', 'mcp']) {
+    const args = action.split(' ');
+    const result = await cli([...args, '--help'], root);
+    assert.equal(result.code, 0, action);
+    assert.ok(result.out.startsWith('aapb ' + action + ' [project]'), action);
+    assert.equal((await cli(['help', ...args], root)).out, result.out);
+    assert.match(result.out, /Example/);
   }
+  const queryHelp = await cli(['records', 'search', '-h'], root);
+  assert.match(queryHelp.out, /--query.+--scope working/);
+  assert.match(queryHelp.out, /--cursor/);
+  assert.doesNotMatch(queryHelp.out, /--apply/);
+  for (const args of [['records', 'serch'], ['records', 'serch', '--help']]) {
+    const result = await cli(args, root);
+    assert.equal(result.code, 1);
+    assert.match(result.err, /serch.*search/);
+    assert.match(result.err, /aapb records --help/);
+  }
+  const unknown = await cli(['records', 'search', '--q'], root);
+  assert.match(unknown.err, /aapb records search --help/);
+  assert.match((await cli(['status'], root)).err, /aapb records status/);
+  assert.match((await cli(['bootstrap', '-z'], root)).err, /Unknown option/);
+  assert.deepEqual(await treeSnapshot(root), before);
+});
+
+test('plain records output keeps scan warnings, issue details, scope and exact continuation tokens', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  assert.match((await cli(['records', 'status'], root)).out, /bootstrap --dry-run/);
+  await mkdir(pb);
+  const content = 'Needle one\nNeedle two\x1b[1m\n[missing](absent.md)\n';
+  await writeFile(path.join(pb, 'CURRENT.md'), content);
+  await writeFile(path.join(pb, 'big.md'), 'x'.repeat(500001));
+  const before = await treeSnapshot(root);
+  const records = (...args) => cli(['records', ...args], root);
+  const status = await records('status');
+  assert.match(status.out, /CURRENT\.md/);
+  assert.equal(status.value, null);
+  assert.match((await records('status', '--view', 'records')).out, /big\.md/);
+  assert.equal((await records('read')).out, content);
+  const query = ['search', '--scope', 'working', '--query', 'needle', '--max-results', '1'];
+  const first = await records(...query);
+  assert.match(first.out, /2 matching lines.*scope working/);
+  assert.match(first.out, /CURRENT\.md:1:1  Needle one/);
+  assert.doesNotMatch(first.out, /Needle two|big\.md/);
+  const token = first.out.match(/--cursor (\S+)/)[1];
+  assert.equal((await records(...query, '--json')).value.page.nextCursor, token);
+  const next = await records(...query, '--cursor', token);
+  assert.match(next.out, /CURRENT\.md:2:1  Needle two/);
+  assert.doesNotMatch(next.out, /--cursor|\x1b/);
+  const full = await records('search', '--query', 'no matches');
+  assert.match(full.out, /Incomplete scan/);
+  assert.match(full.out, /big\.md.*unreadable-record/);
+  const invalid = await records('validate');
+  assert.equal(invalid.code, 1);
+  assert.match(invalid.out, /missing-link.*absent\.md/);
+  assert.match(invalid.out, /Incomplete scan/);
+  assert.match((await records('validate', '--view', 'warnings')).out, /big\.md/);
+  assert.deepEqual(await treeSnapshot(root), before);
+});
+
+test('plain setup, draft and workspace output distinguishes preview, applied and unchanged results', async (t) => {
+  const root = await fixture(t);
+  await mkdir(path.join(root, 'web'));
+  const run = (...args) => cli(args, root);
+  const before = await treeSnapshot(root);
+  const preview = await run('bootstrap', '--lang', 'ko', '--dry-run');
+  assert.equal(preview.code, 0, preview.err);
+  assert.match(preview.out, /미리보기/);
+  assert.deepEqual(await treeSnapshot(root), before);
+  const setup = await run('bootstrap', '--kind', 'workspace', '--yes');
+  assert.equal(setup.code, 0, setup.err);
+  assert.match(setup.out, /\.ai-agent-playbook/);
+  const add = ['workspace', 'add', '--id', 'web', '--path', 'web'];
+  assert.match((await run(...add)).out, /Preview.*web/);
+  assert.match((await run(...add, '--apply')).out, /Applied.*web[\s\S]*Backup/);
+  assert.match((await run(...add)).out, /No registration change/);
+  assert.match((await run('workspace', 'list')).out, /web/);
+  assert.match((await run('workspace', 'remove', '--id', 'web')).out, /unregister web/);
+  const dry = await run('knowledge', 'new', '--title', 'Naming policy', '--dry-run');
+  assert.match(dry.out, /Preview.*knowledge\//);
+  assert.match(dry.out, /Naming policy/);
+  assert.match((await run('worklog', 'new', '--title', 'Recent work')).out, /Created.*worklogs\//);
+  assert.match((await run('worklog', 'list')).out, /Recent work/);
+  assert.match((await run('records', 'validate')).out, /passed/);
+});
+
+test('plain migration includes the recovery path and preserves later-edit conflicts', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  await mkdir(pb);
+  await writeFile(path.join(pb, 'START_HERE.md'), 'original');
+  const preview = await cli(['migrate'], root);
+  assert.match(preview.out, /Preview[\s\S]*CURRENT\.md/);
+  const applied = await cli(['migrate', '--apply'], root);
+  const backup = applied.out.match(/--backup (archive\/[^\s]+)/)[1];
+  await writeFile(path.join(pb, 'CURRENT.md'), 'newer change');
+  const rollback = await cli(['migrate', 'rollback', '--backup', backup, '--apply'], root);
+  assert.equal(rollback.code, 1);
+  assert.match(rollback.out, /Conflict[\s\S]*CURRENT\.md.*preserved/);
+  assert.equal(await readFile(path.join(pb, 'CURRENT.md'), 'utf8'), 'newer change');
 });

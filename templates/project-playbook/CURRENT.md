@@ -1,17 +1,13 @@
 # Current state
 
-## Objective
+## Goal and scope
 
-State the active objective and the next concrete action. Remove this prompt after writing the actual state.
-
-## Constraints
-
-Record only constraints that can affect the current task.
+Name the outcome, the affected component and any constraint that changes the work.
 
 ## Verified state
 
-Link to the relevant source, decision or command result. Distinguish configuration from observed runtime behavior.
+Lead with the current decision and what you observed. Link the evidence. Separate what was configured from what ran and what remains untested.
 
-## Supporting records
+## Next check
 
-Link to a spec, contract, decision or handoff only when it is needed. Do not create empty records to fill this section.
+What should the next person try, and what result would confirm it? If blocked, name the missing input. Replace these prompts and omit sections you do not need.

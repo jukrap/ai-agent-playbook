@@ -16,17 +16,20 @@ Parity does not require identical introductions or page structure. Preserve the 
 
 For example, explain `metadata` as management information and `cursor` as the value used to fetch the next result before relying on those terms. Keep the actual result field names in code formatting.
 
-## File and installation rules
+## Files and generated text
 
-- Keep canonical skills, templates, docs, examples, and adapters in English.
+- Keep canonical templates, docs and examples in English.
 - Put Korean copies under `translations/ko`, preserving source paths where possible.
-- Use `.ko.md`; translated skills use the skill name rather than `SKILL.ko.md`.
-- Never create installable `SKILL.md` files under translations or sync translations into user skill roots.
+- Use the `.ko.md` suffix. In a project that uses the Korean current-state template, the entrypoint is still `CURRENT.md`. Keep links to accompanying evidence valid when demonstrating the rename.
+- Compare both languages of generated instructions, prompts, record drafts and warnings. Changing a translated guide alone does not change the CLI.
+- Keep translated files in the repository. Do not synchronize them into user skill directories.
 - The root README language selector may use native language names, including the Korean-language label.
-- Keep translated links in the Korean reading path when a counterpart exists; adjust image and license paths for the deeper directory.
+- Keep translated links in the Korean reading path when a counterpart exists. Adjust image and license paths for the deeper directory.
 
-## Review meaning, not only coverage
+## Review meaning and coverage
+
+Compare both [version indexes](versions/README.md) and their linked guides. Keep version ranges, dates, publication status, migration steps and recovery options consistent. Preserve the distinction between behavior in an older release and instructions for the current candidate.
 
 Run translation and public-document checks. Then compare changed commands, conditions, and results, and read Korean paragraphs for clarity. A checker confirming one translated file per source does not verify completeness, tone, or preserved reader journeys.
 
-Short agent skill entrypoints do not impose a length limit on beginner guides or reference manuals. If a section moves, preserve its discovery path in both languages. See [Maintenance](maintenance.md).
+Keep beginner examples, prerequisites and recovery instructions complete even when the current-state template is short. If a section moves, preserve its discovery path in both languages. See [Maintenance](maintenance.md).

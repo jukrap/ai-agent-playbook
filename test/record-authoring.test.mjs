@@ -6,7 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorklog, listWorklogs, createKnowledge, parseRecordMetadata, classifyRecordPath } from '../src/record-authoring.mjs';
 import { createWorkspaceConfig } from '../src/workspace.mjs';
-import { inside, treeSnapshot } from '../src/fs-safety.mjs';
+import { playbookSearch } from '../src/records.mjs';
+import { inside } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 import { MAX_MCP_RESULT_BYTES, toolResult } from '../src/record-paging.mjs';
 
 async function fixture(t, playbookName = '.ai-agent-playbook', initialized = true) {
@@ -337,6 +339,20 @@ test('dangerous title literals never become executable or escaping paths; invali
   await assert.rejects(createKnowledge({ target, title: 'Bad preview', dryRun: 'false' }), /dryRun/);
   await assert.rejects(createKnowledge({ target, title: 'No membership', repo: 'repo-1' }), /registered/);
   assert.deepEqual(await readdir(directory), []);
+});
+
+test('authoring and both search scopes reject excluded worklog directories regardless of case', async (t) => {
+  const { target, directory } = await fixture(t);
+  for (const worklogs of ['objects', 'history/ObJeCtS', 'CACHE/daily']) {
+    await put(directory, 'manifest.json', JSON.stringify({ recordPaths: { worklogs } }));
+    const before = await treeSnapshot(target);
+    await assert.rejects(createWorklog({ target, title: 'Hidden worklog' }), /Unsafe/);
+    await assert.rejects(listWorklogs({ target }), /Unsafe/);
+    for (const scope of [undefined, 'working']) {
+      await assert.rejects(playbookSearch({ target, query: 'Hidden', scope }), /Unsafe/);
+    }
+    assert.deepEqual(await treeSnapshot(target), before);
+  }
 });
 
 test('unsafe manifest paths, links, junctions and non-directory destinations cannot receive records', async (t) => {

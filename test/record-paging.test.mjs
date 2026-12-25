@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bootstrapRecords, playbookRead, playbookStatus, playbookSearch, playbookValidate } from '../src/records.mjs';
-import { treeSnapshot } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 import { toolResult, MAX_MCP_RESULT_BYTES } from '../src/record-paging.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

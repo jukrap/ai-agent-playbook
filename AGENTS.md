@@ -1,30 +1,24 @@
 # AGENTS.md
 
-This repository contains reusable AI agent skills and project templates. Keep content agent-agnostic unless it belongs under `adapters/`.
+AAPB maintains project records in portable files. Keep the workflow independent of any particular editor or agent.
 
 ## Working rules
 
-- Before adding, moving, or renaming content, read `docs/maintenance.md`.
-- Keep `skills/*/*/SKILL.md` concise and trigger-focused.
-- Put longer reusable details in `references/`.
-- Keep project-copyable root policies under `templates/agents`.
-- Keep copyable project-memory docs under `templates/project-playbook`.
-- Do not put personal absolute paths, company names, credentials, internal URLs, branch names, or PR numbers in public docs.
-- Update Korean translations in the same change as English source edits.
-- Validate skills and translations after editing.
-- Sync installed local copies only from this repository.
-- For commits and PRs, use Conventional Commit type/scope, write the subject/body in the user's or repository's working language, and include a body plus verification notes for non-trivial changes.
+- Read `docs/maintenance.md` before adding, moving or renaming content. Confirm the target repository, branch and working changes. Preserve existing user edits and worktrees.
+- Keep project instructions in `templates/agents`, current-state templates in `templates/project-playbook` and record examples in `examples/`. Never use real project records as public examples.
+- Keep personal paths, company names, credentials, internal URLs, branch names and PR numbers out of public documentation.
+- Update Korean translations in the same change as their English sources. Check behavior, paths and examples in both languages.
+- Use Conventional Commits with type and scope for commits and PRs. Write in the user's or repository's working language. Include a body and actual verification for nontrivial changes. Treat staging, publication and local installation as separate actions.
 
-## Skill structure
+## Project records
 
-- Use lowercase hyphenated skill names.
-- `SKILL.md` frontmatter must contain only `name` and `description`.
-- Description starts with `Use when...` and describes trigger conditions, not the workflow.
-- Prefer one-level references from `SKILL.md`.
+- When prior work matters, read CURRENT.md and relevant evidence. Check the working tree before relying on a historical claim. In a workspace, operate only on registered members and confirm the intended record source.
+- Keep one writer for shared state. Save evidence first, reread before updating and preserve other edits. For questions or unchanged work, leave records untouched unless asked.
+- Keep migration explicit. Preview changes, preserve editable files and test rollback on disposable copies. Never alter installed 1.x skills as a side effect of updating records.
 
 ## Verification
 
-Run these after edits:
+After edits, run these PowerShell checks from the checkout. The skill helpers check for retired content and preview a no-op. They do not install or synchronize anything.
 
 ```powershell
 .\scripts\validate-skills.ps1
@@ -32,8 +26,4 @@ Run these after edits:
 .\scripts\sync-skills.ps1 -WhatIf
 ```
 
-If local installed copies need updating, run:
-
-```powershell
-.\scripts\sync-skills.ps1
-```
+For integrated changes, also run `npm run check`, `npm run typecheck`, `npm test` and `npm run validate:all`. Report the checks performed and any untested behavior.

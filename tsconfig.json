@@ -13,16 +13,7 @@
     ]
   },
   "include": [
-    "src/forge/**/*.mjs",
-    "src/runtime/python-engine.mjs",
-    "src/runtime/writing-naturalness.mjs",
-    "src/fs-safety.mjs",
-    "src/records.mjs",
-    "src/skills-lifecycle.mjs",
-    "src/catalog/selection.mjs",
-    "src/cli.mjs",
-    "src/mcp-server.mjs",
-    "src/mcp-tools.mjs",
-    "src/ast-*.mjs"
+    "src/**/*.mjs",
+    "bin/*.mjs"
   ]
 }

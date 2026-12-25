@@ -4,8 +4,10 @@ import { mkdtemp, mkdir, writeFile, readFile, rm, symlink, readdir } from 'node:
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bootstrapRecords, playbookRead, playbookSearch, playbookStatus, playbookValidate, migrateRecords, rollbackRecordMigration } from '../src/records.mjs';
-import { sha256, treeSnapshot } from '../src/fs-safety.mjs';
+import { bootstrapRecords, playbookRead, playbookSearch, playbookStatus, playbookValidate } from '../src/records.mjs';
+import { migrateRecords, rollbackRecordMigration } from '../src/migration.mjs';
+import { sha256 } from '../src/fs-safety.mjs';
+import { treeSnapshot } from './tree-snapshot.mjs';
 import { listWorklogs } from '../src/record-authoring.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 async function fixture(t) {

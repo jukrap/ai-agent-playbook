@@ -6,13 +6,6 @@ export const PLAYBOOK_NAMES = ['.ai-agent-playbook', '.ai-playbook', 'ai-playboo
 const MAX_REPOSITORIES = 256;
 const fail = (message) => Object.assign(new Error(message), { code: 'aapb.workspace-invalid' });
 
-/** Keep user authentication/configuration but never let ambient worktree overrides retarget a query. */
-export function projectGitEnvironment() {
-  const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
-  for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_PREFIX']) delete env[name];
-  return env;
-}
-
 export async function locateLocalPlaybook(target) {
   const root = await projectRoot(target), found = [];
   for (const name of PLAYBOOK_NAMES) {
@@ -103,17 +96,6 @@ export async function resolveRecordContext({ target, recordSource = undefined })
     return { ...local, workspace, activeRepo: repo, recordSource };
   }
   return { root: workspace.root, directory: workspace.directory, name: workspace.name, exists: true, workspace, activeRepo, recordSource: 'workspace' };
-}
-
-export async function resolveCodeTarget({ target, repo = undefined }) {
-  const context = await findWorkspace(target);
-  if (!context.workspace) {
-    if (repo !== undefined) throw fail('--repo requires a registered workspace.');
-    return context.start;
-  }
-  const selected = repo === undefined ? context.activeRepo : context.workspace.config.repositories.find((entry) => entry.id === repo);
-  if (!selected) throw fail(repo === undefined ? 'Select one repository with --repo (or repo in MCP) when starting at a workspace root.' : 'Unknown repository ID: ' + repo);
-  return projectRoot(await safePath(context.workspace.root, selected.path));
 }
 
 export async function discoverRepositories(target) {

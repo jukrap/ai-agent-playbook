@@ -1,18 +1,18 @@
 name: Bug report
-description: Report a reproducible problem in the CLI, MCP server, skills, templates, or docs.
+description: Report a reproducible problem in the CLI, MCP server, migration, templates, or docs.
 title: "bug: "
-labels: ["bug", "needs-triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a problem. Do not include credentials, tokens, private paths, or internal URLs.
+        Use a minimal example. Never post vulnerabilities, credentials, personal paths, real records or recovery files in a public issue.
   - type: input
     id: version
     attributes:
       label: Version
       description: Run `aapb --version` or note the npm package version.
-      placeholder: "0.5.0"
+      placeholder: "2.0.0"
   - type: dropdown
     id: area
     attributes:
@@ -20,9 +20,9 @@ body:
       options:
         - CLI
         - MCP
-        - Skills
+        - Record migration
         - Project playbook template
-        - Adapter
+        - Workspace
         - Documentation
         - Packaging or install
         - Other
@@ -54,11 +54,11 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: OS, Node version, Python version if relevant, package manager, and AI app or CLI.
+      description: OS, Node version, package manager, and AI app or CLI.
       placeholder: |
         OS:
         Node:
-        Python:
+
         Package manager:
         AI app:
   - type: textarea

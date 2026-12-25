@@ -1,7 +1,4 @@
-name: Idea
-description: Discuss an early idea before it becomes a scoped issue.
 title: "[Idea] "
-labels: ["idea"]
 body:
   - type: markdown
     attributes:
@@ -33,8 +30,9 @@ body:
       options:
         - CLI
         - MCP
-        - Skills
+        - Project records
         - Templates
-        - Runtime
+        - Workspaces
+        - Migration and recovery
         - Documentation
         - Other

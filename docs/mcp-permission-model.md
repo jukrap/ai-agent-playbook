@@ -1,92 +1,114 @@
 # MCP setup and permissions
 
-MCP lets an agent app call AAPB's record tools. It is optional: the CLI and direct file editing work without it. Package installation does not register or enable a server.
+[All guides](README.md) · [Korean](../translations/ko/docs/mcp-permission-model.ko.md)
+
+**Want your agent to find a decision in your records?** An MCP connection gives the app four read-only tools. For example, ask it to read CURRENT.md and find the last check on CSV exports. If opening the files or using the [CLI](commands.md) is enough, skip this setup.
+
+[Install](#install-in-one-place) · [Connect your app](#configure-the-host) · [Test the connection](#confirm-actual-loading-and-behavior) · [Troubleshooting](#writing-and-troubleshooting)
 
 ## Before connecting
 
-First run `aapb records status --json` and `aapb records read` in the intended project. Check the record location and compare the text with CURRENT.md. If your app already reads those files directly, you can stop here. Add MCP when you want the same scoped search, validation and continuation controls inside the app.
+In your **project folder**, check which records the app should see. Note the first line of CURRENT.md for comparison after setup.
+
+```sh
+aapb records status --json
+aapb records read
+```
+
+If the project has no records yet, follow the [quick start](quick-start.md). Installing the CLI or running bootstrap does not register an MCP server in your app.
 
 ## Install in one place
 
-Use a supported Node.js LTS release for MCP. The core CLI runs on Node.js 18, but the SDK dependency tree tested for 2.0 includes `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later. Check the Node executable used by your host as well as your terminal.
+Use a supported Node.js LTS release. The CLI runs on Node.js 18, but the MCP dependency tree tested for 2.0 includes `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later.
 
-In a dedicated tools folder with its own `package.json`, install AAPB, the SDK and Zod together. In an empty folder, create the manifest with `npm init -y` first. For a GitHub download, substitute the [local archive path](demo.md) for `ai-agent-playbook@2`.
+Choose an **empty tools folder outside the project**. Its location must stay stable because your app will start the server from there. Run these commands in that folder, even if you already have a global CLI.
 
 ```sh
+node --version
+npm init -y
 npm install ai-agent-playbook@2 "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-On POSIX systems, `./node_modules/.bin/aapb` runs this installation. PowerShell can use `.\node_modules\.bin\aapb.cmd`. The following commands use the same entrypoint directly. Replace `<project>` with an absolute project directory.
+The `@2` here keeps this separate MCP installation on the 2.x line. Check that the last command prints a 2.x version. The local executable can now resolve both the SDK and Zod. The global `aapb` command can point elsewhere. If you already have a package.json in a dedicated tools folder, skip `npm init -y`. To install a GitHub release, replace `ai-agent-playbook@2` with the [archive path](demo.md).
+
+Still in the tools folder, print the two absolute paths you will need.
 
 ```sh
-node ./node_modules/ai-agent-playbook/bin/aapb.mjs records status --project "<project>" --json
-```
-
-For an optional manual check, start the server. It waits for a client on standard input and output. A quiet terminal is normal. Stop it with Ctrl+C before configuring the app.
-
-```sh
-node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
+node -p "process.execPath"
+node -p "require.resolve('./node_modules/ai-agent-playbook/bin/aapb.mjs')"
 ```
 
 ## Configure the host
 
-Set the host's stdio command to `node` and supply these separate arguments, replacing placeholders with absolute paths.
+Add one **stdio** server in your app's MCP settings. Enter each argument separately, even if a path contains spaces.
 
-1. `<tools>/node_modules/ai-agent-playbook/bin/aapb.mjs`
-2. `mcp`
-3. `--project`
-4. `<project>`
+| Field | Value |
+| --- | --- |
+| Command | First path above, the Node executable |
+| Argument 1 | Second path above, ending in `bin/aapb.mjs` |
+| Argument 2 | `mcp` |
+| Argument 3 | `--project` |
+| Argument 4 | Absolute path to your **project folder** |
 
-Without an explicit project path the server binds to its starting directory. Changing the host's active editor or terminal later does not retarget an existing process. Use a separate connection for an independent project. Do not register two connections for the same record source. Remove old flags and check any tool allowlist before restarting the host.
+**Using one registration across projects?** If the app starts a fresh server in each project's folder, omit arguments 3 and 4. The server keeps its startup directory for its lifetime. Switching tabs or changing the terminal directory does not change the target. Start a new connection for a different project and avoid duplicate registrations for the same records.
 
-Keep each argument separate, even for paths with spaces. Do not add `--json`. If the app cannot find `node`, use the executable path reported by `node -p "process.execPath"`.
+Leave out `--json`. When upgrading from 1.x, remove `--with-ast` and the `aapb_ast_search` permission. Restart the connection after saving.
+
+<details>
+<summary>Check startup manually</summary>
+
+From the tools folder, replace `<project>` with your absolute project path. The first command should find the same records as the earlier check. The second waits silently for an MCP client. Stop it with Ctrl+C before connecting your app.
+
+```sh
+node ./node_modules/ai-agent-playbook/bin/aapb.mjs records status --project "<project>" --json
+node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
+```
+
+</details>
 
 ## Confirm actual loading and behavior
 
-After reloading the host's MCP connection, inspect the tool list. The default connection advertises exactly these four AAPB tools:
+Ask your app to call `aapb_read` and quote the first line. **Compare it with the project you checked earlier.** If they differ, check the startup path and workspace before trusting search results.
 
-| Tool | Purpose | First request arguments |
+| Tool | What to check | Example input |
 | --- | --- | --- |
-| `aapb_status` | Layout, entrypoint, and record totals | `{}` |
-| `aapb_read` | Read one record | `{"path":"CURRENT.md"}` |
-| `aapb_search` | Literal text search within records | `{"query":"CSV","scope":"working"}` |
-| `aapb_validate` | JSON, links, and managed integrity | `{}` |
+| `aapb_status` | Layout, entrypoint and record count | `{}` |
+| `aapb_read` | Contents of the current handoff | `{"path":"CURRENT.md"}` |
+| `aapb_search` | A phrase in your records | `{"query":"CSV","scope":"working"}` |
+| `aapb_validate` | JSON, links and managed files | `{}` |
 
-Replace `CSV` with a phrase from your own CURRENT.md. Send only fields supported by each tool. Unknown arguments are rejected. Compare the text returned by `aapb_read` with the earlier CLI output. A visible tool name alone cannot confirm access. `runtimeVerified: false` is expected because record validation does not run your application.
+Replace `CSV` with text you know appears in CURRENT.md. Unknown fields are rejected. Validation reports `runtimeVerified: false` because it does not run your application. Check the issue count, warnings and scan completeness together.
 
 ## Workspace requests
 
-The examples below assume a registered member named `web`. Its own CURRENT.md is only available if that member already has local records.
+In a [workspace](workspaces.md), `recordSource` selects the records to read. `repo` filters matches within those records. These examples assume a registered member named `web`.
 
-| Tool | Example arguments | Meaning |
+| Task | Tool | Arguments |
 | --- | --- | --- |
-| `aapb_status` | `{"view":"repositories","pageSize":10}` | Page registered members |
-| `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` | Read the existing local records of member web |
-| `aapb_search` | `{"recordSource":"workspace","query":"CSV","path":"knowledge","repo":"web","kind":"knowledge"}` | Filter common record text by path, repository metadata, and kind |
-| `aapb_search` | `{"query":"CSV","kind":"worklog","month":"2026-09"}` | Search the selected month's worklogs |
-| `aapb_search` | `{"query":"D-8","scope":"working"}` | Search the current entrypoint, knowledge and one worklog directory |
-| `aapb_validate` | `{"recordSource":"workspace"}` | Validate the common record source |
+| List members | `aapb_status` | `{"view":"repositories","pageSize":10}` |
+| Read an existing local file | `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` |
+| Find web decisions in shared knowledge | `aapb_search` | `{"recordSource":"workspace","query":"CSV","path":"knowledge","repo":"web","kind":"knowledge"}` |
+| Search one month of [worklogs](durable-records.md) | `aapb_search` | `{"query":"CSV","kind":"worklog","month":"2026-09"}` |
+| Validate shared records | `aapb_validate` | `{"recordSource":"workspace"}` |
 
-Search kinds are `current`, `knowledge`, `worklog`, and `other`. `repo` filters a registered member's records; `recordSource` selects the record source. Repeat the same source and filters with continuation. Neither argument authorizes writes or membership changes. See [Workspaces](workspaces.md) and [Durable records](durable-records.md).
+Choose `current`, `knowledge`, `worklog` or `other` for `kind`. The optional `"scope":"working"` limits search to CURRENT.md, knowledge and one worklog directory. Omit it for broader results. Within this scope, `path` must fall inside the returned `roots`. Older servers may lack `scope`, so check the tool's input schema.
 
-Check the connected server's `aapb_search` input schema for `scope` before relying on it. Older servers lack this option. Omission keeps the existing search behavior. With `"scope":"working"`, `path` may narrow the search within the returned `roots`. Paths outside them are rejected. This filter leaves read permissions and `aapb_validate` coverage unchanged. It cannot protect private files or determine which decision is current.
+This filter cannot hide private files, narrow validation or decide which of two conflicting records is correct.
 
 ## Read boundary and output
 
-Requests stay within the startup project or a registered workspace source. Use playbook-relative paths. Unsupported absolute paths, links, junctions and unsuitable text are rejected or reported as skipped. Check warnings before relying on the results.
-
-For `.ai-agent-playbook/CURRENT.md`, pass `{"path":"CURRENT.md"}` or `{}` to read the default entrypoint. Do not include `.ai-agent-playbook/` in the tool argument. Use the relative paths returned by status or search for other records.
-
-Content defaults to 12,000 characters and can be adjusted. Long text and lists return continuation cursors. The complete MCP result has a separate 256 KiB UTF-8 ceiling, including text and structured representations and metadata but excluding the JSON-RPC transport envelope. See [Response limits](record-responses.md) for practical sizing and examples.
+- Supply paths relative to the selected record folder. For `.ai-agent-playbook/CURRENT.md`, pass `{"path":"CURRENT.md"}` or simply `{}`. Copy other paths from status or search.
+- Reads stay inside the startup project or registered workspace source. Absolute paths, links, junctions and unsuitable text can produce an error or a warning about skipped files.
+- Content defaults to 12,000 UTF-16 units. Long results include a cursor for the next page. Repeat the same source and filters. The complete MCP result has a separate 256 KiB UTF-8 limit including text, structured content and metadata, excluding the JSON-RPC envelope. See [response limits](record-responses.md).
 
 ## Writing and troubleshooting
 
-All four tools are read-only. To change a record, use an authorized editor or the [CLI](commands.md). Changing the connection does not grant or remove your host's other filesystem permissions.
+Edit records with an authorized editor or [CLI](commands.md). The four tools cannot change files or membership. Your app may have separate filesystem permissions.
 
-| Symptom | Check |
+| Symptom | Next step |
 | --- | --- |
-| SDK or Zod missing | Confirm the executable points to the tools directory with both packages. A global CLI may use a different path. |
-| Wrong or missing records | Verify the project path, workspace membership and record source with the same CLI installation. |
-| Unknown field or tool | Refresh the server catalog and compare request arguments with its schema. |
-| Truncated results | Continue with the same source and filters. Restart the request if the files have changed. |
+| Missing SDK or Zod | Check that argument 1 points to the tools folder, then check the Node version the app uses. |
+| Missing or unrelated records | Check the project directory, membership and record source with the same executable. |
+| Unknown argument or stale tool list | Restart the connection and check the schema in a new session. |
+| Partial results | Continue with the cursor. Restart the query if files changed. |

@@ -1,23 +1,30 @@
-# Choose your AAPB version
+# AAPB version guides
 
-**Starting a project?** The [first ten minutes](../quick-start.md) start with a Markdown handoff. You can try it without installing a CLI. The [2.0.0 guide](2.0.0.md) covers the changes from 1.x.
+[Changelog](../../CHANGELOG.md) · [All guides](../README.md) · [Korean](../../translations/ko/docs/versions/README.ko.md)
 
-**Returning to an existing project?** Run `aapb --version` in the terminal you use for that project. If an app launches its own MCP server, check the executable and arguments in its settings too. The two versions can differ.
+**New to AAPB?** Start with the [quick start](../quick-start.md) or [try 2.0 in a separate folder](../demo.md). Read [why 2.0 focuses on records](2.0.0.md) for the design decisions behind the release.
 
-| Version | What changed | First thing to check |
-| --- | --- | --- |
-| [2.0.0 · 2026-12-25](2.0.0.md) | Records-only CLI, optional MCP, focused search and separate migration | Try the [local package](../demo.md) and preview any record changes |
-| [1.3.0](1.3.0.md) | Light skill profile and safer profile transitions | Check for previously installed skills before changing tools |
-| [1.2.0–1.2.2](1.2.x.md) | Shared workspaces, durable records and guided setup | Confirm whether the records belong to a workspace or one member |
-| [1.1.0](1.1.0.md) | Optional structural code search | Inspect MCP arguments and any fifth tool in the allowlist |
-| [1.0.0](1.0.0.md) | Portable project records and four read-only MCP tools | Locate the current entrypoint and preserve any older handoff |
+## Which version are you coming from?
 
-## Decide whether to migrate
+Run this in the terminal you use for the project.
 
-- **Keeping ordinary files?** Continue editing them. A project with CURRENT.md and a supported layout usually needs no conversion.
-- **Trying 2.0 with older records?** Back up the complete record folder, including ignored files. Follow [migration and rollback](../migration.md) on a copy first.
-- **Still using 1.x tools?** Keep a separate [1.x installation](../lifecycle.md) for those tasks. The 2.x migration command never removes installed skills or rewrites host settings.
+```sh
+aapb --version
+```
 
-For older automation, consult the [0.5.11 source](https://github.com/jukrap/ai-agent-playbook/tree/v0.5.11) and the [1.0.0 transition notes](1.0.0.md) before changing schedules or hooks.
+An app can launch its own copy of AAPB. If you use MCP, check the executable and arguments in the app settings too.
 
-[Changelog](../../CHANGELOG.md) · [All guides](../README.md)
+| Version | Open this guide if you need to… |
+| --- | --- |
+| [2.0.0](2.0.0.md) | Start a project, update a script or decide whether your records need migration. |
+| [1.3.0](1.3.0.md) | Switch from the `light` profile or keep using previously installed skills. |
+| [1.2.0–1.2.2](1.2.x.md) | Choose between shared workspace records and a repository’s own notes. |
+| [1.1.0](1.1.0.md) | Update a server that still uses `--with-ast` for code search. |
+| [1.0.0](1.0.0.md) | Resume from an older handoff or check scheduled jobs inherited from 0.5. |
+| [0.5.11 source](https://github.com/jukrap/ai-agent-playbook/tree/v0.5.11) | Inspect the original task runner or hooks before changing old automation. |
+
+## Do I need to convert my records?
+
+- **CURRENT.md with a minimal or standard layout** — Keep your files. Check the [record source](../workspaces.md) if several repositories share notes.
+- **Only START_HERE.md, or a managed `structured` layout** — Back up the entire record folder, including ignored files. [Preview migration and practice rollback](../migration.md) on a copy.
+- **A script still calls a 1.x command** — [Keep 1.3.0 separately](../lifecycle.md). Migrating records leaves installed skills and app settings in place.

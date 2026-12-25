@@ -1,31 +1,40 @@
 # 변경 이력
 
-[사용 중인 버전 찾기](docs/versions/README.ko.md) · [2.0.0 설정과 업그레이드](docs/versions/2.0.0.ko.md)
+[버전별 안내](docs/versions/README.ko.md) · [설치와 업데이트](docs/lifecycle.ko.md) · [English](../../CHANGELOG.md)
+
+날짜는 [npm에 패키지를 공개한 날](https://registry.npmjs.org/ai-agent-playbook)입니다. 시간대는 UTC를 기준으로 합니다.
 
 ## 2.0.0 · 2026-12-25
 
-[현재 상태 문서 한 장](README.ko.md)으로 시작한다. 기존 기록은 제자리에 둔다. 이전 프로젝트를 변경하기 전에 [이전과 복구](docs/migration.ko.md)를 미리 확인한다.
+새 대화에서도 하던 일을 이어갈 수 있도록 프로젝트 기록에 집중했습니다. **CLI를 업데이트해도 기존 기록과 설치된 스킬, 앱 설정은 그대로 남습니다.**
 
-### 기록
+[2.0에서 바꾼 이유](docs/versions/2.0.0.ko.md) · [기록 이전과 복구](docs/migration.ko.md) · [릴리스 파일](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0)
 
-- 인계 예시, 짧은 프로젝트 지침, 현재 상태·지식 문서·작업 일지를 대상으로 하는 선택 검색 `--scope working`을 추가했다.
-- 두 CLI 이름, 초기화, 워크스페이스 구성원 관리, 작성 서식, 검색, 결과 나눠 읽기와 검증을 유지했다. 핵심 기능은 필수 외부 런타임 패키지 없이 동작한다.
-- 이전을 일상 명령에서 분리했다. 옛 시작 문서는 원문으로 연결하는 검토용 문서를 만들 수 있다. 관리 대상 구성 변경과 복구는 이후 수정 여부를 확인한다.
+### 업그레이드 전에 확인하세요
 
-### 설정과 명령 출력
+| 기존에 쓰던 기능 | 2.0에서 달라진 점 |
+| --- | --- |
+| `bootstrap --yes` | 새 프로젝트의 기본값은 `minimal`입니다. 작성 안내 두 개도 필요하면 `--records standard`를 추가하세요. Git 안에서는 기본적으로 로컬에서만 기록을 제외하고, Git 밖에서는 제외 규칙을 만들지 않습니다. |
+| `migrate layout` | 먼저 `aapb migrate --json`으로 바뀔 파일을 확인하세요. `--apply`를 추가해야 적용됩니다. |
+| MCP 코드 검색 | AAPB와 같은 곳에 [MCP용 패키지](docs/mcp-permission-model.ko.md)를 설치하고 `--with-ast`와 `aapb_ast_search`를 빼세요. 읽기 전용 기록 도구 네 개가 남습니다. |
+| 1.x 스킬과 자동화 | 스킬 관리, 기본 제공 참고 자료, 어댑터, Python·AST 도구, Forge, 글쓰기 검사, UI 진단이 필요하면 [1.3.0을 따로 설치](docs/lifecycle.ko.md)하세요. |
 
-- 새 단일 프로젝트에 빠른 설정을 추가했다. 언어를 고르고 빠른 설정을 선택한 뒤 적용 전에 검토한다. 기존 프로젝트에서는 저장된 값으로 직접 설정을 시작한다.
-- 명령별 도움말과 사람이 읽기 쉬운 결과 요약을 추가했다. 자동화에는 `--json`을 사용한다. 터미널에서는 `--lang ko`만 지정해도 설정 질문이 이어진다.
+### 새로 추가한 기능
 
-### 호환성이 바뀌는 부분
-
-- 새 프로젝트에서 `bootstrap --yes`의 기본값을 `minimal`로 바꿨다. 작업 일지와 지식 문서 작성 안내가 필요하면 `--records standard`를 추가한다. 빠른 설정과 `--yes`는 기본적으로 Git 안에서는 로컬 제외 규칙을 사용하고 Git 밖에서는 제외 설정을 건너뛴다.
-- 스킬 묶음, 하위 참고 자료, 카탈로그, 설치·동기화 명령, 앱별 어댑터, Python·AST 도구, Forge 자동화, 글쓰기 검사와 UI 진단을 제거했다.
-- MCP에는 읽기 전용 기록 도구 네 개가 남는다. 선택 패키지를 별도로 설치하고 서버를 전환할 때 AST 인자와 권한을 제거한다.
-- `migrate`로 미리 보고 `migrate --apply`로 적용한다. `migrate layout`은 폐지했다. 1.3.0을 별도로 쓰려면 [업그레이드 안내](docs/lifecycle.ko.md)를 따른다.
+- **빠른 설정**으로 단일 프로젝트를 시작하고 적용 전에 변경 내용을 확인할 수 있습니다. 기존 프로젝트에서는 저장한 설정을 불러옵니다.
+- **검색 범위**에 `--scope working`을 지정하면 CURRENT.md, 지식 문서, 작업 일지만 찾습니다. 옵션을 빼면 이전 자료도 검색합니다.
+- **기록 이전과 복구**를 실행하기 전에 변경 내용을 볼 수 있습니다. 복구 시에는 이전한 뒤에 수정한 파일이 있는지 확인합니다.
+- **명령별 도움말과 결과 요약**을 추가했습니다. `aapb records search --help`로 확인해 보세요. 터미널에서 `--lang ko`만 지정하면 설정 질문이 이어집니다. 스크립트에서는 `--json`을 사용하세요.
 
 ## 1.x
 
-[1.3.0 스킬 프로필](docs/versions/1.3.0.ko.md) · [1.2.x 작업 공간과 초기화](docs/versions/1.2.x.ko.md) · [1.1.0 코드 검색](docs/versions/1.1.0.ko.md) · [1.0.0 프로젝트 기록](docs/versions/1.0.0.ko.md)
+| 버전 | 공개일 | 주요 변경 사항 |
+| --- | --- | --- |
+| [1.3.0](docs/versions/1.3.0.ko.md) | 2026-09-19 | 스킬 하나만 설치하는 `light` 프로필을 추가했습니다. 기존 스킬을 지우기 전에 새 설치본을 확인합니다. |
+| [1.2.2](docs/versions/1.2.x.ko.md) | 2026-09-09 | 최종 검토 화면에서 설정을 고칠 수 있게 했습니다. 작업 일지 검색 필터와 Windows 경로 비교 오류도 수정했습니다. |
+| [1.2.1](docs/versions/1.2.x.ko.md) | 2026-09-08 | 초기 설정과 복구 과정에서 Windows의 짧은 경로를 잘못 판별하는 문제를 고쳤습니다. |
+| [1.2.0](docs/versions/1.2.x.ko.md) | 2026-09-08 | 여러 저장소의 공통 작업 공간, 대화형 설정, 월별 작업 일지와 주제별 지식 문서를 도입했습니다. |
+| [1.1.0](docs/versions/1.1.0.ko.md) | 2026-09-06 | 구문 트리로 코드 구조를 찾는 읽기 전용 검색을 다시 지원했습니다. |
+| [1.0.0](docs/versions/1.0.0.ko.md) | 2026-09-05 | 파일로 보관하는 프로젝트 기록과 MCP 도구 네 개를 도입했습니다. 자체 작업 실행기와 예약 기능은 종료했습니다. |
 
-[전체 1.x 변경 이력](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/translations/ko/CHANGELOG.ko.md)
+[1.3.0까지의 전체 변경 이력](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/translations/ko/CHANGELOG.ko.md) · [모든 릴리스](https://github.com/jukrap/ai-agent-playbook/releases)

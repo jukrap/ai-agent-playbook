@@ -1,64 +1,82 @@
-# Use existing records with AAPB 2
+# Move existing records to AAPB 2
 
-**Already have CURRENT.md?** A manual file without a manifest and the 1.3 minimal and standard layouts usually work unchanged. Preview before running bootstrap or converting anything. For old skills, hooks and MCP settings, see [switch from 1.x](lifecycle.md).
+[All guides](README.md) · [Korean](../translations/ko/docs/migration.ko.md)
 
-## 1. Identify the records
+**Start with a preview.** If your project already has CURRENT.md, you may be done after step 1. Applying a migration is a separate decision from [updating the CLI, old skills or MCP](lifecycle.md).
 
-Use a verified 2.x executable throughout. For the [local package exercise](demo.md), stay in the lab and replace `aapb` with `node tools/node_modules/ai-agent-playbook/bin/aapb.mjs`. Replace `<project>` with `old` for the exercise or the actual project directory for your own records.
+## 1. Find out what would change
+
+Open a terminal in the project folder. Use AAPB 2.x throughout. The commands below only read files.
 
 ```sh
 aapb --version
-aapb records status "<project>" --json
+aapb records status --json
 ```
 
-Check `layout` and `entrypoint`. If `layout` is `missing`, confirm the path and [workspace selection](workspaces.md) first. A registered member can resolve to common records. For its own existing records, add `--record-source repo:<id>` to every record, migration and rollback command. Only use [bootstrap](quick-start.md) if you intend to set up records.
+Check `layout` and `entrypoint`. If `layout` is `missing`, verify the path before continuing. Use [bootstrap](quick-start.md) only if you want to start a new set of records.
 
-## 2. Preview
+- **[Shared workspace](workspaces.md)** — A registered repository can use shared records. To select its own existing records, add `--record-source "repo:<id>"` to every records, migration and rollback command, replacing `<id>` with the registered ID.
+- **[Practice exercise](demo.md)** — Stay in the lab. Replace `aapb` with `node tools/node_modules/ai-agent-playbook/bin/aapb.mjs` and pass `old` after the command, as in `migrate old --json` or `migrate rollback old --backup "<backup>" --json`.
 
 ```sh
-aapb migrate "<project>" --json
+aapb migrate --json
 ```
 
-The preview writes nothing. Read `mode`, `operations` and `conflicts`. The old `migrate layout` command is retired.
+Read `conflicts` first. If it contains anything, **stop**. Check the original files for unknown layouts, changed management files or unreadable text. The starting note must be UTF-8 and at most 500,000 bytes.
 
-| Result | Next step |
+If there are no conflicts, compare `mode` and `operations`.
+
+| Mode | What to do |
 | --- | --- |
-| `current`, no operations or conflicts | Stop here. Continue using CURRENT.md. If it still has a review marker, finish the review below. |
-| `entrypoint` | Only START_HERE.md serves as the handoff. Applying adds a provisional CURRENT.md linked to it. A manifest with `lang: "ko"` selects Korean. |
-| `layout` with two proposed files | For a managed structured layout, AAPB verifies ownership and the stored hash, then changes only `manifest.json` and `.ai-agent-playbook-install.json` to describe a minimal layout. |
-| Conflict or error | Inspect the originals. Check for unknown layouts, ownership mismatches or unreadable files. The entrypoint must be UTF-8 within 500,000 bytes. |
+| `current` with no operations | Keep using CURRENT.md. This is typical for a handwritten note without a manifest and for 1.3 minimal or standard projects. If the first line contains `aapb-review`, finish reviewing it in step 3. |
+| `entrypoint` | You have START_HERE.md but no CURRENT.md. Applying creates a draft CURRENT.md with a link to the original. A manifest with `"lang": "ko"` selects Korean. |
+| `layout` with two files | AAPB checked ownership and the stored hash for an older `structured` layout. Applying updates `manifest.json` and `.ai-agent-playbook-install.json` to describe a `minimal` layout. |
 
-## 3. Apply a reviewed change
+The old `migrate layout` command is retired. Existing notes, references and worklogs stay where they are.
 
-First copy the whole record directory, including hidden and ignored files. Rehearse on a disposable copy. Pause other writers during migration and rollback because checking a file and replacing it are separate operations.
+## 2. Apply the plan you reviewed
 
-```sh
-aapb migrate "<project>" --apply --json
-```
-
-When `applied` is true, save the returned `backup` path. Each operation creates its own recovery file under `archive/`. Existing worklogs, knowledge, old files and references stay in place.
+**Back up the entire record folder**, including hidden and Git-ignored files. Rehearse on a separate copy first. Pause other writers during migration and rollback because files can change between the check and the write.
 
 ```sh
-aapb records read "<project>"
-aapb records validate "<project>" --json
+aapb migrate --apply --json
 ```
 
-For the rollback exercise, go straight to step 4 before editing. Otherwise compare any provisional CURRENT.md with START_HERE.md and current evidence. Write the verified decision, evidence and next check. Remove the review marker on the first line. Preview migration again if the layout also needs conversion. The review marker pauses layout conversion. Validation checks documents and cannot confirm that older decisions still apply.
+When `applied` is true, **save the exact `backup` value**. Each change gets a separate recovery file under `archive/`.
 
-## 4. Undo a change
-
-Use the same project, record source and exact relative `backup` value, including `archive/`. Use only trusted backups from that project. A 2.x migration backup is tied to the original record directory path. A rehearsal backup belongs to the rehearsal copy.
+## 3. Check the result
 
 ```sh
-aapb migrate rollback "<project>" --backup "<backup>" --json
+aapb records read
+aapb records validate --json
 ```
 
-If the preview lists the expected changes with no conflicts, apply it.
+**Practicing rollback?** Go straight to step 4 before editing anything.
+
+If CURRENT.md begins with `<!-- aapb-review: ... -->`, it is a draft. Check START_HERE.md against the current work. For example, an old note about an empty CSV still needs a browser test, even if the API test passed.
+
+Record the verified decision, evidence and next check. Remove the review marker on the first line. Run `aapb migrate --json` again if you also need to convert the layout. AAPB waits until that marker is gone before offering the conversion.
+
+## 4. Undo one migration
+
+Use the **same project directory and record source**. A 2.x backup belongs to the directory where AAPB created it. Never use a rehearsal backup on the original project.
+
+Replace `<backup>` with the trusted relative path from step 2, including `archive/`. Preview first.
 
 ```sh
-aapb migrate rollback "<project>" --backup "<backup>" --apply --json
+aapb migrate rollback --backup "<backup>" --json
 ```
 
-Rollback restores unchanged migration output or removes an untouched provisional entry. Check the original files afterward. Later edits, changed setup or a changed handoff can block recovery. Keep both versions and reconcile them manually. If interrupted, preview rollback with the backup named in the error.
+Continue only when the preview lists the expected files and no conflicts.
 
-Numeric 1.3 layout backups retain their 1,000,000-byte recovery limit. For a journal returned by bootstrap, use [bootstrap recovery](commands.md) with `aapb migrate bootstrap-rollback`. Workspace registry backups have a separate purpose.
+```sh
+aapb migrate rollback --backup "<backup>" --apply --json
+```
+
+Check that the previous settings are back or that AAPB removed the untouched draft and kept START_HERE.md. If later edits block rollback, preserve both versions and compare them manually. If migration was interrupted, preview rollback with the backup named in the error.
+
+### Other kinds of backup
+
+- A backup from initial setup uses [bootstrap recovery](commands.md) with `aapb migrate bootstrap-rollback`.
+- A workspace registry backup is for [workspace membership](workspaces.md).
+- Numeric 1.3 layout backups retain their 1,000,000-byte recovery limit.

@@ -1,31 +1,40 @@
 # Changelog
 
-[Find your version](docs/versions/README.md) · [2.0.0 setup and upgrade guide](docs/versions/2.0.0.md)
+[Version guides](docs/versions/README.md) · [Installation](docs/lifecycle.md) · [Korean](translations/ko/CHANGELOG.ko.md)
+
+Dates follow the [npm registry](https://registry.npmjs.org/ai-agent-playbook) in UTC.
 
 ## 2.0.0 · 2026-12-25
 
-Start with [one current note](README.md). Existing records stay in place. Preview [migration and rollback](docs/migration.md) before changing an older project.
+AAPB now focuses on the project records you take from one session to the next. **Upgrading the CLI leaves your records, installed skills and app settings in place.**
 
-### Records
-
-- Added a worked handoff, a short project instruction and an optional `--scope working` search over current state, knowledge and worklogs.
-- Kept the two CLI names, bootstrap, workspace membership, writing templates, search, paging and validation. Core operations have no required third-party runtime packages.
-- Separated migration from everyday commands. A legacy handoff can create a review copy that links to the original. Managed layout changes and rollback check for later edits.
-
-### Setup and command output
-
-- Added Quick setup for new single projects. Select a language, choose Quick setup and review before applying. Existing projects open custom setup with saved choices.
-- Added command-specific help and human-readable summaries. Use `--json` for automation. In a terminal, `--lang ko` alone keeps setup interactive.
+[Why 2.0 changed](docs/versions/2.0.0.md) · [Migration and rollback](docs/migration.md) · [Release files](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0)
 
 ### Breaking changes
 
-- New projects using `bootstrap --yes` now default to `minimal`. Add `--records standard` to include worklog and knowledge guides. Quick setup and `--yes` default to local exclusion inside Git and no exclusion outside Git.
-- Removed skill bundles, nested references, catalogs, installation and synchronization commands, host adapters, Python and AST tooling, Forge automation, writing checks and UI diagnostics.
-- MCP now exposes four read-only record tools. Install its optional peers separately. Remove AST arguments and permissions when switching servers.
-- Use `migrate` for a preview and `migrate --apply` for an explicit change. Removed `migrate layout`. See [upgrade instructions](docs/lifecycle.md) for running 1.3.0 separately.
+| If you used… | What to change |
+| --- | --- |
+| `bootstrap --yes` | New projects default to `minimal`. Add `--records standard` for both writing guides. Git exclusions default to local inside Git and none outside it. |
+| `migrate layout` | Run `aapb migrate --json` for a preview. Review the plan before adding `--apply`. |
+| MCP with code search | Install the [MCP dependencies](docs/mcp-permission-model.md) alongside AAPB. Remove `--with-ast` and `aapb_ast_search`. Four read-only record tools remain. |
+| 1.x skills or automation | Keep [1.3.0 separately](docs/lifecycle.md) for skill management, bundled references, adapters, Python and AST tools, Forge, writing checks or UI diagnostics. |
+
+### Added
+
+- **Quick setup** for new single projects. You can review changes before applying them. Existing projects open with their saved settings.
+- **Focused search** with `--scope working` for CURRENT.md, knowledge and worklogs. Omit the option to include older material.
+- **Migration preview and rollback** for older handoffs and managed layouts. Rollback checks for edits made after migration.
+- **Command help and readable summaries.** Try `aapb records search --help`. In a terminal, `--lang ko` alone still allows questions. Use `--json` for scripts.
 
 ## 1.x
 
-[1.3.0 skill profiles](docs/versions/1.3.0.md) · [1.2.x workspaces and setup](docs/versions/1.2.x.md) · [1.1.0 code search](docs/versions/1.1.0.md) · [1.0.0 project records](docs/versions/1.0.0.md)
+| Version | Date | Highlights |
+| --- | --- | --- |
+| [1.3.0](docs/versions/1.3.0.md) | 2026-09-19 | Added the single-skill `light` profile and checked replacements before removing old copies. |
+| [1.2.2](docs/versions/1.2.x.md) | 2026-09-09 | Added an editable setup review. Fixed worklog filters and Windows path matching. |
+| [1.2.1](docs/versions/1.2.x.md) | 2026-09-08 | Fixed checks for Windows short paths during setup and recovery. |
+| [1.2.0](docs/versions/1.2.x.md) | 2026-09-08 | Added shared workspaces, guided setup, monthly worklogs and topic notes. |
+| [1.1.0](docs/versions/1.1.0.md) | 2026-09-06 | Restored optional read-only code search using syntax trees. |
+| [1.0.0](docs/versions/1.0.0.md) | 2026-09-05 | Introduced portable records and four MCP tools. Retired the built-in task runner and scheduler. |
 
-[Complete 1.x release history](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/CHANGELOG.md)
+[Full history through 1.3.0](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/CHANGELOG.md) · [All releases](https://github.com/jukrap/ai-agent-playbook/releases)

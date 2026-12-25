@@ -5,46 +5,116 @@
 <h1 align="center">AI Agent Playbook</h1>
 
 <p align="center">
-  Pick up a project in a new session with the current decision, the evidence and the next check.
+  Keep decisions, test results and next steps in a Markdown file any agent can read.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2f9e44?style=flat-square"></a>
   <a href="https://www.npmjs.com/package/ai-agent-playbook"><img alt="npm package" src="https://img.shields.io/npm/v/ai-agent-playbook?style=flat-square"></a>
   <img alt="Node 18 plus" src="https://img.shields.io/badge/node-18%2B-1c7ed6?style=flat-square">
-  <img alt="npm installation" src="https://img.shields.io/badge/install-npm-cb3837?style=flat-square">
-  <img alt="Agent agnostic" src="https://img.shields.io/badge/agents-Codex%20%7C%20Claude%20Code%20%7C%20more-e03131?style=flat-square">
 </p>
 
 <p align="center">
   English · <a href="translations/ko/README.ko.md">Korean (한국어)</a>
 </p>
 
-## Pick up where you left off
+[Quick setup](#set-up-a-project) · [Custom setup](#customize-setup) · [Commands](#everyday-commands) · [Migration](#upgrade-from-1x) · [Why 2.0?](docs/versions/2.0.0.md)
 
-AI Agent Playbook (AAPB) keeps project decisions in Markdown. A teammate or a new agent session can follow the same evidence without access to the original chat.
-
-> **Decision** Return 404 when a download is unavailable.
->
-> **Verified** The server blocks access. The browser still shows the link.
->
-> **Next** Revoke access with the tab open and check that the link disappears.
-
-[See the full example](examples/continuity/README.md) · [First ten minutes](docs/quick-start.md)
-
-## Start a project
-
-**With an editor** — Save the [template](templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md`. Check who can see the file, replace the prompts and point the next session to it. No installation is required.
-
-**With the CLI** — Download [2.0.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0) or use the source. Try the guide in an empty practice folder from the checkout root with Node.js 18+.
+## Install
 
 ```sh
-mkdir aapb-demo
-node bin/aapb.mjs bootstrap aapb-demo --dry-run
+npm install -g ai-agent-playbook
+aapb --version
 ```
 
-Choose your language, **Quick setup** and **Finish preview**. Remove `--dry-run` to set up the folder. With a verified 2.x installation, run `aapb bootstrap` in your project. The CLI also searches and checks records. MCP is optional.
+AI Agent Playbook (AAPB) requires Node.js 18+ and npm. The command installs the latest stable CLI under two names, `aapb` and `ai-agent-playbook`. It leaves your project files untouched. [Version options](docs/lifecycle.md)
 
-**Already using AAPB?** Read your existing record first. Check [what changed in your version](docs/versions/README.md) before switching tools.
+Use the CLI to set up records, draft worklogs, search decisions and check links. [Connecting an app via MCP](docs/mcp-permission-model.md) is optional.
 
-[All guides](docs/README.md) · [Installation](docs/lifecycle.md) · [Commands](docs/commands.md) · [Migration](docs/migration.md) · [MIT license](LICENSE)
+**On 1.x?** A global install can replace your old CLI. [Check the upgrade steps](#upgrade-from-1x) first.
+
+## Set up a project
+
+Run this in a new project folder. Use the arrow keys or a number, then press Enter. Choose **English → Quick setup** to keep your existing `AGENTS.md`. Review the proposed files before applying.
+
+```sh
+aapb bootstrap
+```
+
+Open `.ai-agent-playbook/CURRENT.md` and replace the prompts with a short note. For example, you might leave this after investigating a download bug.
+
+> **Decision** — Return 404 when the user loses access to a file.<br>
+> **Verified** — The server sends 404. The browser hides the link only on 403.<br>
+> **Next** — Fix the client, then revoke access with the tab open and check that the link disappears.
+
+In a new session, ask *“Read .ai-agent-playbook/CURRENT.md. What still needs a browser test?”* [Follow the evidence](examples/continuity/README.md) or [try a ten-minute walkthrough](docs/quick-start.md).
+
+**Prefer plain Markdown?** Save the [template](templates/project-playbook/CURRENT.md) at the same path. You can edit it without installing anything. AAPB does not capture chats automatically.
+
+## Customize setup
+
+For a guided setup in English, run this in a terminal and choose **Customize one project**. Choose **Shared workspace** to [manage several repositories](docs/workspaces.md).
+
+```sh
+aapb bootstrap --interactive --lang en
+```
+
+For a **new Git project**, the following preset includes writing guides for worklogs and knowledge, adds a record link to `AGENTS.md` and keeps untracked records out of Git locally. Preview it first.
+
+```sh
+aapb bootstrap --yes --lang en --kind single --records standard --agents link --exclude local --dry-run
+```
+
+Apply after reviewing the paths.
+
+```sh
+aapb bootstrap --yes --lang en --kind single --records standard --agents link --exclude local
+```
+
+The local rule ignores untracked records. It won't untrack files already in Git. **`AGENTS.md` can still be committed.** If teammates won't have the records, use `--agents preserve`. Outside Git, use `--exclude none`. [All setup options](docs/commands.md#setup-options)
+
+## Everyday commands
+
+Check the record location and read the handoff.
+
+```sh
+aapb records status
+aapb records read
+```
+
+Search the current note, knowledge and worklogs. Omit `--scope working` to include older material.
+
+```sh
+aapb records search --query "404" --scope working
+```
+
+Create an editable worklog. Open the file shown in the output and record what you actually tested.
+
+```sh
+aapb worklog new --title "Verify download permissions" --topic downloads
+```
+
+List recent worklogs and check records for broken links.
+
+```sh
+aapb worklog list
+aapb records validate
+```
+
+[Command reference](docs/commands.md) · [Notes and archives](docs/structured-playbook-layout.md) · [Project-only tools](docs/structured-playbook-layout.md#project-only-tools) · [Optional read-only MCP setup](docs/mcp-permission-model.md)
+
+## Upgrade from 1.x
+
+Version 2 focuses on project records. If you rely on bundled skills or AST search, [keep a separate 1.3.0 installation](docs/lifecycle.md). [Why 2.0 changed](docs/versions/2.0.0.md)
+
+1. Back up the whole records folder, including ignored files. Install the CLI above or [try it in isolation](docs/demo.md).
+2. In a copy of the project, use the 2.x CLI to inspect the layout and preview any changes.
+
+```sh
+aapb records status
+aapb migrate --json
+```
+
+**Check the plan.** If it reports `current` with no operations or conflicts, keep your files. Otherwise [review the migration and rollback steps](docs/migration.md). Resolve conflicts before applying. Run `aapb migrate --apply --json` only for a reviewed plan and save the returned `backup` path.
+
+[All guides](docs/README.md) · [Version history](docs/versions/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

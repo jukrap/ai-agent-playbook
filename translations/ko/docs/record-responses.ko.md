@@ -1,51 +1,59 @@
-# 응답 크기와 이어 읽기
+# 긴 문서와 검색 결과 이어 읽기
 
-AAPB는 보통 짧은 상태 요약이나 크기가 제한된 문서 일부를 반환합니다. 작업에 필요한 만큼 더 요청하면 됩니다. 여기서 설명하는 한도는 도구 응답에 적용되며, 에이전트 앱의 문맥 크기나 출력 토큰 설정을 바꾸지 않습니다.
+[전체 안내서](README.ko.md) · [English](../../../docs/record-responses.md)
 
-## 얼마나 요청하면 좋을까요?
+**결과가 중간에서 끝났나요?** 명령 끝에 `--json`을 붙이고 두 가지를 확인하세요.
 
-| 상황 | 요청 방법 |
+| 표시된 값 | 해야 할 일 |
 | --- | --- |
-| 현재 시작 문서만 찾고 싶음 | 상태 조회의 기본 `summary` 사용 |
-| 짧은 문서를 읽으려 함 | 기본 12,000자 크기로 읽기 |
-| 관련 근거를 찾으려 함 | 문구를 검색한 뒤 해당 파일 읽기 |
-| 긴 문서를 다루려 함 | 줄 범위를 지정하거나 반환된 커서로 이어 읽기 |
-| 기록이나 문제가 많음 | `pageSize` / `maxResults`로 항목 단위 페이지 조회 |
+| `nextCursor`에 값이 있음 | 문서에서 남은 부분을 읽습니다. |
+| `page.nextCursor`에 값이 있음 | 목록이나 검색 결과의 다음 페이지를 요청합니다. |
+| `scan.complete`가 `false` | 검사하지 못한 자료가 있습니다. 경고에서 파일과 원인을 확인하세요. 모든 페이지를 읽어도 이 문제는 남습니다. |
 
-아래 필드를 보려면 `--json`을 붙이세요. 커서는 다음 부분을 받아 올 때 쓰는 값입니다. 첫 응답에 내용이 다 담긴 경우에는 필요하지 않습니다. AAPB는 대화에 남은 토큰 수를 알 수 없습니다.
+커서는 다음 내용을 가져올 때 쓰는 값입니다. 아래 예시는 프로젝트 폴더에서 실행하세요. `<...>` 부분에는 직전 명령이 돌려준 값을 넣습니다. 값이 없으면 그 단계에서 멈추세요.
 
-| 요청 | 다음 값을 찾을 곳 | 이어서 요청할 때 |
-| --- | --- | --- |
-| `records read` | `nextCursor` | 프로젝트, 출처, 경로를 유지하고 처음 지정한 줄 범위는 뺍니다. |
-| `status`, `validate`, `search`의 상세 목록과 `worklog list` | `page.nextCursor` | 프로젝트, 출처, 보기 방식, 검색어, 검색 범위와 적용한 필터를 유지합니다. |
-
-## CLI에서 문서 이어 읽기
-
-`<project>`를 실제 프로젝트 경로로 바꾸고 첫 명령만 실행하세요. `nextCursor`가 `null`이면 모두 읽은 것입니다. 값이 있을 때만 둘째 명령에 복사하세요.
+## 문서 이어 읽기
 
 ```sh
-ai-agent-playbook records read "<project>" --path CURRENT.md --max-chars 700 --json
-ai-agent-playbook records read "<project>" --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --json
+aapb records read --path CURRENT.md --max-chars 700 --json
 ```
 
-`truncated`가 `false`이고 다음 커서가 없을 때까지 반복하세요. 요청 사이에 글자 수 한도는 바꿔도 됩니다. `content` 값을 줄바꿈이나 구분자 없이 이어 붙이면 원문을 복원할 수 있습니다.
-
-처음부터 일부 줄만 읽으려면 `--start-line 10 --end-line 40`을 사용합니다. 이어 읽을 때는 같은 경로와 커서만 넘기고 줄 옵션은 빼세요. 선택한 범위는 커서가 이미 기억합니다.
-
-## 목록과 검색 결과 이어 보기
+`nextCursor`가 있으면 같은 파일을 이어서 읽습니다. 한 번에 받을 글자 수는 바꿀 수 있습니다.
 
 ```sh
-ai-agent-playbook records status "<project>" --view records --page-size 5 --json
-ai-agent-playbook records status "<project>" --view records --page-size 5 --cursor "<page.nextCursor>" --json
-ai-agent-playbook records search "<project>" --query "API decision" --max-results 3 --json
-ai-agent-playbook records search "<project>" --query "API decision" --max-results 3 --cursor "<page.nextCursor>" --json
+aapb records read --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --json
 ```
 
-목록의 다음 커서는 `page.nextCursor`에 있습니다. 같은 보기를 유지하고, 검색은 검색어와 경로·저장소·월·종류 필터도 다시 넘깁니다. `--record-source`를 유지하세요. `worklog list`도 `page.nextCursor`를 반환하며 저장소, 주제, 월과 출처를 반복합니다. 상태는 `summary`, `records`, `warnings`, `repositories`, 검증은 `issues`(기본값), `summary`, `warnings`, 검색은 `results`(기본값), `warnings`를 제공합니다.
+- 10~40줄만 읽으려면 첫 요청에 `--start-line 10 --end-line 40`을 붙이세요. 다음 요청부터는 커서가 범위를 기억하므로 줄 번호를 빼세요.
+- `truncated`가 거짓이고 다음 커서도 없으면 다 읽었습니다. 원문을 복원하려면 `content` 값 사이에 줄바꿈을 추가하지 말고 이어 붙이세요.
 
-`page.returned`는 이번에 받은 항목 수, `page.totalItems`는 전체 결과 수입니다. `scan.complete: false`이면 검사하지 못한 부분이 있습니다. 마지막 페이지까지 읽어도 누락은 남습니다. 경고를 확인하거나 검색 범위를 좁히세요. 검증 실패는 다음 페이지에서도 유지됩니다.
+## 검색 결과 이어 보기
 
-### 검색 대상 확인하기
+```sh
+aapb records search --query "CSV" --scope working --max-results 3 --json
+```
+
+`page.nextCursor`가 있으면 같은 검색 조건으로 다음 페이지를 받습니다.
+
+```sh
+aapb records search --query "CSV" --scope working --max-results 3 --cursor "<page.nextCursor>" --json
+```
+
+목록은 `page.returned`와 `page.totalItems`로 이번에 받은 수와 전체 항목 수를 확인하세요. 아래 명령에도 `--cursor`로 다음 페이지를 요청할 수 있습니다.
+
+```sh
+aapb records status --view records --page-size 5 --json
+```
+
+| 명령 | 선택할 수 있는 `--view` |
+| --- | --- |
+| `records status` | `summary`(기본값), `records`, `warnings`, `repositories` |
+| `records search` | `results`(기본값), `warnings` |
+| `records validate` | `issues`(기본값), `summary`, `warnings` |
+
+프로젝트와 기록 위치, 보기 방식, 검색어, 범위, 필터를 유지하세요. `worklog list`는 저장소와 주제, 월도 같아야 합니다. 파일이나 워크스페이스 구성이 달라졌다면 처음부터 다시 요청하세요.
+
+## 검색 대상 확인하기
 
 `records search --scope working`을 실행하거나 `aapb_search`에 `"scope":"working"`을 지정하면 응답 최상위에 두 필드가 추가됩니다. 예를 들어 기본 작업 일지 폴더를 쓰는 프로젝트에서는 검색 결과와 함께 다음 값이 반환됩니다.
 
@@ -95,6 +103,6 @@ MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `rec
 
 결과 전체의 상한은 지나치게 큰 응답을 막는 마지막 제한입니다. MCP가 텍스트와 구조화된 결과를 함께 담을 수 있어 본문 크기와 따로 계산합니다. 매번 256 KiB 가까이 출력하라는 뜻은 아닙니다. 목록 항목 하나도 온전히 담을 수 없으면 깨진 JSON 대신 조정 방법을 알 수 있는 오류를 반환합니다. 요청 범위를 좁히거나 해당 크기를 조절하세요.
 
-한 항목도 담지 못하는 오류가 나면 `--max-chars`를 올리거나 검색 조건을 좁히세요. `--page-size`만 줄여도 개별 항목 크기는 그대로입니다. 검사 경고가 나오면 표시된 경로를 확인하거나 지원되는 명령에서 `--scope`나 `--path`로 범위를 좁히세요.
+한 항목도 담지 못했다면 `--max-chars`를 올리거나 검색 조건을 좁히세요. `--page-size`만 줄여도 개별 항목 크기는 그대로입니다. 검사 경고가 나오면 표시된 경로를 확인하거나 지원되는 명령에서 `--scope`나 `--path`로 범위를 좁히세요.
 
-이어 읽기는 AAPB 도구의 인자와 결과에 정의된 기능입니다. MCP 프로토콜의 목록 페이지 기능이 `tools/call` 결과를 자동으로 나누지는 않습니다. 검증 범위는 [MCP 설정](mcp-permission-model.ko.md)와 [시연 안내](demo.ko.md)에서 확인할 수 있습니다.
+이어 읽기는 AAPB 도구의 인자와 결과에 정의된 기능입니다. MCP 프로토콜의 목록 페이지 기능이 `tools/call` 결과를 자동으로 나누지는 않습니다. 검증 범위는 [MCP 설정](mcp-permission-model.ko.md)과 [실습 안내](demo.ko.md)에서 확인할 수 있습니다.

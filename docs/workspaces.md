@@ -1,16 +1,16 @@
 # Share records across repositories
 
-A workspace keeps common project records above explicitly registered member directories. It can include web, service, Android, and iOS repositories without moving their code or existing records. The workspace folder itself does not need Git.
+[All guides](README.md) · [Korean](../translations/ko/docs/workspaces.ko.md)
+
+**One repository with web and API folders?** Use [single-project setup](commands.md#setup-options). A workspace helps when separate repositories need one place to record a decision and link evidence from each team.
+
+[Choose members](#choose-the-members) · [Read shared or local notes](#select-records-separately-from-code) · [Add or remove a member](#manage-membership)
 
 ## Hand off one change
 
-For web and API folders in a single repository, one current document usually suffices. Keep a short reminder for any paused work. For separate repositories, confirm membership and select the code target before editing. Shared records identify the agreement, while each member's tests show what it actually implements.
+Suppose a CSV export with no rows should still include the header. Put that decision in the shared CURRENT.md, link the API test that checks the header, then leave a next step for the web app to verify the download.
 
-Two apps opening the same directory see the same files. Assign one writer for CURRENT.md. A new worktree may have no local records, and a copied record can go stale. Pass only an approved summary with the target, base revision, uncommitted changes, next check and limits. Recheck the destination and return evidence to the original writer. Do not copy private history by default.
-
-## Choose the members
-
-For example, an existing project folder might contain:
+The example uses two existing repositories, `apps/web` and `services/api`. The parent directory can be outside Git. Only the two selected folders will share the records.
 
 ```text
 product/
@@ -20,74 +20,105 @@ product/
   notes/
 ```
 
-Run `ai-agent-playbook bootstrap` in `product/` from an interactive terminal and choose **Shared workspace**. For a new workspace, folder preparation shows the parent folder and intended shared record location. Prepare or clone the child repositories yourself in that parent folder, using another terminal or file manager if needed, then choose **Find repositories**. AAPB creates `product/.ai-agent-playbook/` after final apply; you do not need to create the record folder, and AAPB does not move or clone repositories.
+## Choose the members
 
-Select `apps/web` and `services/api`. Space checks a repository and Enter confirms the checked set. Discovery skips links and junctions and only scans a limited area. It never registers every candidate automatically. If the list is empty, prepare folders and rescan with `r`, or explicitly confirm an empty workspace. See [Keyboard controls](commands.md) for search and navigation.
+Start in `product/`. Choose **one** of the two setup methods below. Both create `product/.ai-agent-playbook/` after you confirm. AAPB leaves child repositories in place. Prepare or clone the repositories yourself.
 
-Alternatively, run this preview from `product/`. Both member directories must exist. Explicit paths also work for folders without Git. Check the proposed members and the change to AGENTS.md. Replace `link` with `preserve` to leave that file alone.
-
-```sh
-ai-agent-playbook bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang en --dry-run --json
-```
-
-When you rerun bootstrap, `--exclude none` can remove unchanged Git ignore rules that AAPB added for this target. Review the preview before applying it. Apply by repeating the first command without `--dry-run`. Then verify the registration.
+### Use the interactive guide
 
 ```sh
-ai-agent-playbook workspace list --json
-ai-agent-playbook workspace check --json
+aapb bootstrap --interactive --lang en
 ```
 
-Repeat `--repo-path` for each member. Bootstrap derives IDs from directory names. Look for `web` and `api` and verify their paths, especially if directory names repeat. `notes/` and `mobile/android/` are still outside this workspace.
+1. Choose **Shared workspace** and confirm the parent and record folders.
+2. Choose **Find repositories**. Press Space on `apps/web` and `services/api`, then Enter. Only checked folders count.
+3. Review the two members, Git rules, guides and instructions before applying.
 
-The registry is `.ai-agent-playbook/workspace.json`. It records each member's ID, workspace-relative path, role, and existing local record location when present. An unrelated folder such as `notes/` does not become a member merely because it is below the workspace. Existing membership is preserved when bootstrap runs again; the guide does not offer a replacement registry or conversion to a single project. Use the management commands to change membership. When starting the guide from a registered member, confirm the shared workspace location before configuring its records.
+If a folder is missing, prepare it in another terminal and press `r` to rescan. Discovery skips links and junctions and has a scan limit. You can confirm an empty workspace and register members later. See [keyboard controls](commands.md#keyboard-controls).
 
-## Manage membership
+### Use explicit paths
 
-To register `mobile/android/`, preview the addition. Then repeat with `--apply` and check `aapb workspace list` for the new `android` entry.
+Preview first. Explicit paths can also select existing folders without Git. This example assumes the parent is outside Git and adds a link to the shared records in the parent AGENTS.md. Switch `link` to `preserve` to leave it alone.
 
 ```sh
-ai-agent-playbook workspace add --id android --path mobile/android --role mobile --json
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang en --dry-run
 ```
 
-To remove the registration later, preview it separately.
+If the preview matches your intent, apply the same choices. Repeat any edits you made above.
 
 ```sh
-ai-agent-playbook workspace remove --id android --json
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang en
 ```
 
-`list` and `check` are read-only. `add` and `remove` preview by default. Review the result and repeat with `--apply` to make the change. Do not combine it with `--dry-run`. Use a unique lowercase hyphenated ID and an existing directory inside the workspace. Keep the returned registry backup. Review later membership changes before restoring anything. Removing registration preserves the repository and its records.
+### Verify either setup
 
-`workspace list` reports availability and warnings; `workspace check` fails for unavailable registered members. Correct moved paths deliberately, preserving local records and user edits. Links, junctions, overlapping members, and paths outside the workspace are not a way to extend membership.
+```sh
+aapb workspace list
+aapb workspace check
+```
+
+Look for `web` → `apps/web` and `api` → `services/api`. Check the paths when two folders have the same name. AAPB derives IDs from directory names. Neither `notes/` nor `mobile/android/` is registered yet.
+
+`.ai-agent-playbook/workspace.json` stores the IDs, paths, roles and any existing local record locations. Running bootstrap again preserves the registry. Starting the guide in a member can take you to the shared setup, so confirm the location before changing settings.
 
 ## Select records separately from code
 
-Starting at the workspace root or within a registered member resolves the common records by default. AAPB checks explicit registration while looking for an ancestor workspace; it does not treat every ancestor playbook as a project root.
+Run these from `product/` or inside either registered member. Both start with shared records. Outside a registered workspace, AAPB checks the directory you selected.
 
 ```sh
-ai-agent-playbook records status --view repositories --json
-ai-agent-playbook records read --path CURRENT.md --record-source workspace --json
+aapb records status --view repositories --json
+aapb records read --record-source workspace
 ```
 
-The next command only works if `apps/web/` already contains a local playbook with CURRENT.md. Registration alone creates no member files. Skip this step in a new workspace with only shared records.
+**Find web decisions in shared records**
 
 ```sh
-ai-agent-playbook records read --path CURRENT.md --record-source repo:web --json
+aapb records search --query "CSV" --repo web --record-source workspace
 ```
 
-`--record-source repo:web` selects the existing local records of that registered member. No records are created or moved. A missing local source is an error. Use `workspace` for shared records. Repeat the same source with `migrate`, `migrate rollback` or `migrate bootstrap-rollback` when working with a [migration or backup](migration.md). Without a registered workspace, records are discovered in the exact project directory.
+`--repo web` filters by member tags or the `repos/web/` path. It also recognizes records from a selected `repo:web` source. If older entries lack tags, try the shared search without `--repo web`.
 
-To find web decisions in **shared** records, use `aapb records search --query "CSV" --repo web --record-source workspace`. The `--repo` filter recognizes member tags, entries under `repos/web/` or the selected `repo:web` source. It may miss untagged older records. To search the member’s own folder, use `--record-source repo:web` instead. See [Durable records](durable-records.md) and [Response limits](record-responses.md).
+**Open the web repository's own records**
+
+Only try this if `apps/web/` already has a local playbook with CURRENT.md. Registering a member creates no files there. A missing local source returns an error.
+
+```sh
+aapb records read --record-source repo:web
+aapb records search --record-source repo:web --query "CSV"
+```
+
+Keep the same `--record-source` on each [migration or rollback](migration.md). In [MCP](mcp-permission-model.md), use `recordSource` on all four tools, `view: "repositories"` on status and `repo` on search. See [filing records](durable-records.md) and [continuing results](record-responses.md).
+
+## Manage membership
+
+To register `mobile/android/`, preview the change from `product/`. Give each member a unique lowercase ID. Use hyphens between words. Paths must be existing directories inside the workspace. Links, junctions and overlapping members are rejected.
+
+```sh
+aapb workspace add --id android --path mobile/android --role mobile --json
+```
+
+Check the proposed path and ID, then apply.
+
+```sh
+aapb workspace add --id android --path mobile/android --role mobile --apply --json
+aapb workspace list
+```
+
+To preview removing this registration later, run the following command. Add `--apply` only if you want to unregister it. The code and records stay in place.
+
+```sh
+aapb workspace remove --id android --json
+```
+
+`list` shows availability and warnings. `check` fails when a registered member is unavailable. Both are read-only. Check for moved folders before changing membership.
 
 ## Select the repository for code and Git
 
-Shared records do not select a code target. Before editing or running Git commands, choose a registered member and check its instructions, Git root, branch, local edits and remote. Review one repository at a time.
+To fix the API in this example, open `services/api/`. Check its instructions, Git root, branch, local edits and remote before changing code. Reading shared records does not authorize work in every member.
 
-With [MCP](mcp-permission-model.md), use `recordSource` on the four record tools, `view: "repositories"` on status and `repo` on search. Requests remain within the registered workspace.
+If two apps work on the same folder, choose one writer for CURRENT.md. A new worktree may lack local records. Share only an approved summary of the target, base revision, local edits, next check and limits. Recheck the destination and return test results to the writer.
 
 ## Exclusions and recovery
 
-Choose `local`, `shared`, `global`, or `none` for the location of the records. A common record folder outside a child Git repository does not need an ignore rule in that child. `shared` shares an ignore rule, not the record contents; `none` adds no rule. Existing tracked files remain tracked.
-
-Local exclusion uses `info/exclude` in the Git repository containing the setup root, including nested folders and linked worktrees. Availability does not depend on a `.git` directory directly inside that root. If the parent folder is outside Git, the guide still shows local exclusion, disabled with a reason, and recommends no exclusion. Recommendations and current saved settings are separate from menu selection. Explicit `--exclude local` or `--local-only` retains its warning-and-skip behavior outside Git. Linked worktrees may share the exclude file.
-
-Keep any journal returned after an exclusion or AGENTS change for [bootstrap rollback](migration.md). Preserve the workspace registry backup separately. Never pass that registry backup as the journal.
+- Shared records outside the child repositories need no ignore rule in those repositories. If the parent itself uses Git, review [all four exclusion modes](commands.md#setup-options) before choosing `none`. It can remove unchanged rules previously added by AAPB.
+- Keep the registry backup returned by a membership change. Check later edits before restoring it. [Bootstrap rollback](migration.md) uses its own journal for exclusion or AGENTS.md changes. The two backup formats are separate.

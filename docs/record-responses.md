@@ -1,51 +1,59 @@
-# Response size and continuation
+# Continue a long read or search
 
-AAPB normally returns a compact status or a bounded part of a record. Ask for more detail when needed. These limits control tool results; they do not change the agent host's context window or output-token setting.
+[All guides](README.md) · [Korean](../translations/ko/docs/record-responses.ko.md)
 
-## Choose a useful amount
+**Did the output stop early?** Add `--json` to the command. Check whether there's another page and whether AAPB could inspect all the files.
 
-| Situation | Request |
+| What you see | What to do |
 | --- | --- |
-| Find the current entrypoint | Status with the default `summary` view |
-| Inspect a small document | Read with the default 12,000-character budget |
-| Find relevant evidence | Search for a phrase, then read a matching file |
-| Work with a long document | Select a line range or continue using the returned cursor |
-| Inspect many records or issues | Page complete items with `pageSize` / `maxResults` |
+| A value in `nextCursor` | Read the next part of the document. |
+| A value in `page.nextCursor` | Fetch the next page of results. |
+| `scan.complete` is `false` | Check the warnings for files that couldn't be inspected. Fetching every page won't fill that gap. |
 
-Use `--json` to see the fields below. A cursor is a value returned by one request to fetch the next part. It is only needed when the first result was shortened. AAPB cannot see the remaining conversation budget.
-
-| Request | Next value | Keep unchanged |
-| --- | --- | --- |
-| `records read` | `nextCursor` | Project, source and path. Omit the initial line range. |
-| Detailed `status`, `validate`, `search` and `worklog list` pages | `page.nextCursor` | Project, source, view, query, scope and filters when applicable |
+A cursor marks where to resume. Run these examples from the project folder. Replace the text in angle brackets with the value from the previous response. If that value is null, stop there.
 
 ## Continue a CLI read
 
-Replace `<project>` with an existing project. Run the first command alone. If `nextCursor` is null, the text is already complete. Otherwise copy its value into the second command.
-
 ```sh
-ai-agent-playbook records read "<project>" --path CURRENT.md --max-chars 700 --json
-ai-agent-playbook records read "<project>" --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --json
+aapb records read --path CURRENT.md --max-chars 700 --json
 ```
 
-Repeat until `truncated` is false and there is no next cursor. You can change the character budget between requests. Concatenate `content` strings without inserting line breaks or separators.
+If you see a `nextCursor`, continue with the same path. You can change the amount of text requested.
 
-For an initial line range, use `--start-line 10 --end-line 40`. On continuation, repeat the path and cursor but omit line arguments: the cursor already remembers the selected range.
+```sh
+aapb records read --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --json
+```
+
+- For lines 10–40, add `--start-line 10 --end-line 40` to the first request only. The cursor remembers the range.
+- Stop when `truncated` is false and there's no next cursor. To reconstruct the text, join the `content` values without adding line breaks.
 
 ## Continue a list or search
 
 ```sh
-ai-agent-playbook records status "<project>" --view records --page-size 5 --json
-ai-agent-playbook records status "<project>" --view records --page-size 5 --cursor "<page.nextCursor>" --json
-ai-agent-playbook records search "<project>" --query "API decision" --max-results 3 --json
-ai-agent-playbook records search "<project>" --query "API decision" --max-results 3 --cursor "<page.nextCursor>" --json
+aapb records search --query "CSV" --scope working --max-results 3 --json
 ```
 
-List cursors are in `page.nextCursor`. Repeat the view and, for search, the same query and path/repository/month/kind filters. Keep `--record-source` unchanged. `worklog list` also returns `page.nextCursor`; repeat its repository, topic, month, and source selection. Status offers `summary`, `records`, `warnings`, and `repositories`; validation offers `issues` (default), `summary`, and `warnings`; search offers `results` (default) and `warnings`.
+If you see a `page.nextCursor`, repeat the search with the returned value.
 
-Check `page.returned` and `page.totalItems` for progress. `scan.complete: false` means some material could not be inspected. Reading every page will not fill those gaps. Check warnings or narrow the search. A failed validation remains failed across pages.
+```sh
+aapb records search --query "CSV" --scope working --max-results 3 --cursor "<page.nextCursor>" --json
+```
 
-### Check which records were searched
+For lists, compare `page.returned` with `page.totalItems`. You can add `--cursor` to the next command too.
+
+```sh
+aapb records status --view records --page-size 5 --json
+```
+
+| Command | Available `--view` values |
+| --- | --- |
+| `records status` | `summary` (default), `records`, `warnings`, `repositories` |
+| `records search` | `results` (default), `warnings` |
+| `records validate` | `issues` (default), `summary`, `warnings` |
+
+Keep the project, record source, view, query, scope and filters unchanged. For `worklog list`, repeat the repository, topic and month. If a file or workspace registration changes, start again.
+
+## Check which records were searched
 
 With `records search --scope working` or `aapb_search` with `"scope":"working"`, look for two top-level fields in the response. For example, a project using the default worklog folder returns these fields alongside the search results.
 
@@ -75,7 +83,7 @@ MCP uses camelCase arguments (`maxChars`, `pageSize`, `maxResults`, `startLine`,
 
 ## Exact text and changed sources
 
-Reads preserve source text and line endings. A UTF-8 BOM is omitted from text output, while the source hash still identifies the original bytes. Positions and character budgets use JavaScript UTF-16 units; some emoji occupy two units, and the reader avoids splitting the pair. Search returns the source path, line number, and text around each match.
+Reads preserve source text and line endings. A UTF-8 BOM is omitted from text output, while the source hash still identifies the original bytes. Positions and character budgets use JavaScript UTF-16 units. Some emoji occupy two units, and the reader avoids splitting the pair. Search returns the source path, line number, and text around each match.
 
 Cursors bind the selected workspace/record source, operation, filters and query/view, and inspected content. Workspace registration changes or a switch between common and member-local records require a new request. Selecting `repo` for record search filters a member's records; selecting `recordSource` changes the source. If a source changes or the request no longer matches, restart the operation. Do not edit a cursor or use it to switch projects. Each request enforces the same filesystem boundaries; a cursor does not grant permission.
 
@@ -85,8 +93,8 @@ Cursors bind the selected workspace/record source, operation, filters and query/
 | --- | --- | --- |
 | Default content | 12,000 characters | Adjustable with `maxChars` |
 | Maximum content | 100,000 characters | Requested text/list content, not tokens |
-| List page | 20 default, 100 maximum | Complete items; search uses `maxResults` |
-| Complete MCP result | 256 KiB UTF-8 | Text and structured representations plus metadata; excludes JSON-RPC envelope |
+| List page | 20 default, 100 maximum | Complete items. Search uses `maxResults` |
+| Complete MCP result | 256 KiB UTF-8 | Text and structured representations plus metadata. Excludes JSON-RPC envelope |
 | One file | 500,000 bytes | Maximum readable record file |
 | Traversal | 2,000 entries | Filesystem inspection bound |
 | Record search and validation | 32,000,000 bytes per request | Total text inspection |

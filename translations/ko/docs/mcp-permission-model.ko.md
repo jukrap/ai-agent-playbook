@@ -1,92 +1,114 @@
 # MCP 설정과 권한
 
-MCP를 연결하면 에이전트 앱이 AAPB 기록 도구를 호출할 수 있습니다. 선택 사항이므로 CLI와 직접 파일 편집만 사용해도 됩니다. 패키지를 설치하는 것만으로 서버가 등록되거나 켜지지는 않습니다.
+[전체 안내서](README.ko.md) · [English](../../../docs/mcp-permission-model.md)
+
+**앱에서 “현재 작업을 읽고 CSV 내보내기를 마지막으로 검증한 기록을 찾아줘”라고 요청하고 싶다면** MCP를 연결해 보세요. 앱이 AAPB의 읽기 전용 도구 네 개를 호출할 수 있습니다. 파일을 직접 열거나 [CLI](commands.ko.md)로 검색하는 것만으로 충분하면 이 설정은 건너뛰세요.
+
+[설치](#한곳에-설치하기) · [앱 연결](#앱에서-연결하기) · [연결 확인](#실제-로딩과-호출-확인하기) · [문제 해결](#쓰기와-문제-해결)
 
 ## 연결 전에 확인하기
 
-먼저 대상 프로젝트에서 `aapb records status --json`과 `aapb records read`를 실행하세요. 기록 위치를 확인하고 출력과 CURRENT.md를 대조하세요. 앱에서 파일을 직접 읽는 것으로 충분하면 여기서 마쳐도 됩니다. 앱 안에서 검색 범위 지정, 검증, 이어 읽기를 쓰고 싶을 때 MCP를 연결하세요.
+먼저 **프로젝트 폴더**에서 앱이 읽어야 할 기록을 확인하세요. 연결 후 대조할 수 있도록 CURRENT.md의 첫 줄을 봐 두세요.
+
+```sh
+aapb records status --json
+aapb records read
+```
+
+기록이 없다면 [빠른 시작](quick-start.ko.md)부터 따라 하세요. CLI를 설치하거나 프로젝트에서 bootstrap을 실행해도 앱에 MCP가 자동 등록되지는 않습니다.
 
 ## 한곳에 설치하기
 
-MCP에는 지원 중인 Node.js LTS 버전을 사용하세요. 기본 CLI는 Node.js 18에서도 실행되지만 2.0 검증에 사용한 SDK의 의존성 중 `@hono/node-server` 2.2.0은 Node.js 22.12.0 이상을 요구합니다. 터미널과 앱에서 실행하는 Node 버전을 각각 확인하세요.
+MCP에는 지원 중인 Node.js LTS 버전을 권장합니다. CLI는 Node.js 18에서도 실행할 수 있지만 2.0에서 시험한 MCP 의존성 중 `@hono/node-server` 2.2.0은 Node.js 22.12.0 이상이 필요합니다.
 
-별도 도구 폴더에 AAPB, SDK, Zod를 함께 설치하세요. 빈 폴더라면 먼저 `npm init -y`로 `package.json`을 만드세요. GitHub에서 내려받았다면 아래 `ai-agent-playbook@2` 대신 [로컬 패키지 경로](demo.ko.md)를 사용하세요.
+**프로젝트 밖에 빈 도구 폴더**를 마련하세요. 앱이 이 위치에서 서버를 실행하므로 나중에도 옮기지 않을 곳이 좋습니다. 전역 CLI를 이미 설치했더라도 이 폴더에서 다음 명령을 실행하세요.
 
 ```sh
+node --version
+npm init -y
 npm install ai-agent-playbook@2 "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-같은 설치본을 POSIX 환경에서는 `./node_modules/.bin/aapb`로, PowerShell에서는 `.\node_modules\.bin\aapb.cmd`로 실행해도 됩니다. 아래 예시는 실행 파일의 위치를 직접 지정합니다. `<project>`는 프로젝트 폴더의 절대 경로로 바꾸세요.
+여기서 `@2`는 별도로 설치하는 MCP 서버의 버전을 2.x 범위로 한정합니다. 마지막 명령으로 2.x 버전이 나오는지 확인하세요. 이 폴더의 실행 파일은 같은 곳에 설치한 SDK와 Zod를 사용합니다. 전역 `aapb`는 다른 설치본을 실행할 수 있습니다. 도구 폴더에 이미 package.json이 있으면 `npm init -y`는 건너뛰세요. GitHub에서 받았다면 `ai-agent-playbook@2` 자리에 [압축 파일 경로](demo.ko.md)를 넣으세요.
+
+도구 폴더에서 다음 두 명령으로 앱에 입력할 절대 경로를 확인하세요.
 
 ```sh
-node ./node_modules/ai-agent-playbook/bin/aapb.mjs records status --project "<project>" --json
-```
-
-직접 서버 시작까지 확인하려면 아래 명령을 실행하세요. 앱에서 표준 입출력으로 요청을 보낼 때까지 기다리므로 화면에 아무것도 나타나지 않아도 정상입니다. 앱에 연결하기 전에 Ctrl+C로 종료하세요.
-
-```sh
-node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
+node -p "process.execPath"
+node -p "require.resolve('./node_modules/ai-agent-playbook/bin/aapb.mjs')"
 ```
 
 ## 앱에서 연결하기
 
-표준 입출력 방식의 실행 명령을 `node`로 정하고 다음 네 인자를 각각 전달합니다. 경로는 실제 절대 경로로 바꾸세요.
+앱의 MCP 설정에서 **stdio** 방식으로 서버 하나를 추가하세요. 경로에 공백이 있어도 한 인자에 경로 전체를 입력합니다.
 
-1. `<tools>/node_modules/ai-agent-playbook/bin/aapb.mjs`
-2. `mcp`
-3. `--project`
-4. `<project>`
+| 항목 | 입력할 값 |
+| --- | --- |
+| 실행 명령 | 첫 번째 명령으로 확인한 Node 실행 파일 경로 |
+| 인자 1 | 두 번째 명령으로 확인한 `bin/aapb.mjs` 경로 |
+| 인자 2 | `mcp` |
+| 인자 3 | `--project` |
+| 인자 4 | 기록을 읽을 **프로젝트 폴더**의 절대 경로 |
 
-프로젝트를 지정하지 않으면 서버를 시작한 폴더가 기준이 됩니다. 이후 앱에서 다른 문서를 열거나 터미널의 폴더를 옮겨도 실행 중인 서버의 대상은 바뀌지 않습니다. 독립된 프로젝트에는 별도 연결을 쓰세요. 같은 기록 출처에 중복 연결을 만들지 마세요. 이전 옵션을 제거하고 도구 허용 목록을 확인한 뒤 앱 연결을 다시 시작합니다.
+**여러 프로젝트에서 같은 설정을 쓰려면** 앱이 매번 해당 프로젝트 폴더에서 서버를 새로 시작하는지 확인하고 인자 3과 4를 생략하세요. 서버가 실행된 뒤 탭을 바꾸거나 터미널에서 폴더를 옮겨도 대상은 그대로입니다. 다른 프로젝트로 옮길 때는 새로 연결하세요. 같은 기록에 서버를 중복 등록할 필요는 없습니다.
 
-경로에 공백이 있어도 인자 한 칸에 경로 하나를 넣으세요. `--json`은 붙이지 않습니다. 앱이 `node`를 찾지 못하면 `node -p "process.execPath"`로 확인한 실행 파일 경로를 사용하세요.
+`--json`은 넣지 마세요. 1.x에서 전환한다면 `--with-ast`와 허용 목록의 `aapb_ast_search`를 지우세요. 설정을 저장한 후 연결을 다시 시작하세요.
+
+<details>
+<summary>터미널에서 서버 시작을 확인하려면</summary>
+
+도구 폴더에서 `<project>`를 프로젝트 절대 경로로 바꾸고 실행하세요. 첫 명령의 결과가 앞서 확인한 기록과 같아야 합니다. 두 번째 명령은 클라이언트를 기다리는 동안 아무것도 출력하지 않습니다. Ctrl+C로 종료한 뒤 앱을 연결하세요.
+
+```sh
+node ./node_modules/ai-agent-playbook/bin/aapb.mjs records status --project "<project>" --json
+node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
+```
+
+</details>
 
 ## 실제 로딩과 호출 확인하기
 
-앱에서 MCP 연결을 다시 불러온 뒤 도구 목록을 봅니다. 아래 기록 도구 네 개가 표시되는지 확인하세요.
+앱에 “`aapb_read`를 호출해서 첫 줄을 보여줘”라고 요청하세요. **처음에 확인한 프로젝트와 제목이 같아야 합니다.** 다르면 검색 결과를 사용하기 전에 서버 시작 위치와 작업 공간을 점검하세요.
 
-| 도구 | 목적 | 첫 요청의 인자 |
+| 도구 | 확인할 내용 | 입력 예시 |
 | --- | --- | --- |
-| `aapb_status` | 기록 구조, 시작 문서, 총수 확인 | `{}` |
-| `aapb_read` | 기록 하나 읽기 | `{"path":"CURRENT.md"}` |
-| `aapb_search` | 기록 안에서 문자열 검색 | `{"query":"CSV","scope":"working"}` |
-| `aapb_validate` | JSON, 링크, 관리 파일 변경 확인 | `{}` |
+| `aapb_status` | 기록 구조, 시작 문서, 기록 수 | `{}` |
+| `aapb_read` | 현재 작업 내용 | `{"path":"CURRENT.md"}` |
+| `aapb_search` | 기록에서 찾을 문구 | `{"query":"CSV","scope":"working"}` |
+| `aapb_validate` | JSON, 링크, 관리 파일 상태 | `{}` |
 
-`CSV`를 실제 CURRENT.md에 있는 문구로 바꿔 검색하세요. 도구가 지원하는 항목만 보내세요. 모르는 항목은 거부됩니다. `aapb_read`가 반환한 본문을 앞서 본 CLI 출력과 대조하세요. 도구 이름이 보이는 것만으로는 읽기 성공을 확인할 수 없습니다. 기록 검증은 앱을 실행하지 않으므로 `runtimeVerified: false`가 정상입니다.
+`CSV`는 CURRENT.md에 있는 문구로 바꿔 보세요. 지원하지 않는 인자를 보내면 요청이 거절됩니다. 검증 도구는 애플리케이션을 실행하지 않으므로 `runtimeVerified: false`는 정상입니다. 문제 수, 경고, 검사를 끝까지 마쳤는지를 함께 살펴보세요.
 
 ## 작업 공간 요청
 
-아래 예시는 `web`을 구성원으로 등록한 경우입니다. 구성원 자체 CURRENT.md는 그곳에 로컬 기록이 이미 있을 때만 읽을 수 있습니다.
+[작업 공간](workspaces.ko.md)에서 `recordSource`는 읽을 기록 위치를 정하고 `repo`는 그 안에서 검색 결과를 좁힙니다. 아래 예시는 `web`이 등록된 작업 공간을 가정합니다.
 
-| 도구 | 인자 예시 | 뜻 |
+| 할 일 | 도구 | 인자 |
 | --- | --- | --- |
-| `aapb_status` | `{"view":"repositories","pageSize":10}` | 등록된 구성원 페이지 조회 |
-| `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` | web 구성원의 기존 로컬 기록 읽기 |
-| `aapb_search` | `{"recordSource":"workspace","query":"CSV","path":"knowledge","repo":"web","kind":"knowledge"}` | 공통 기록을 경로·저장소 메타데이터·종류로 필터링 |
-| `aapb_search` | `{"query":"CSV","kind":"worklog","month":"2026-09"}` | 선택한 월의 작업 일지 검색 |
-| `aapb_search` | `{"query":"D-8","scope":"working"}` | 현재 상태 문서와 지식 기록, 작업 일지 폴더 한 곳에서 검색 |
-| `aapb_validate` | `{"recordSource":"workspace"}` | 공통 기록 출처 검증 |
+| 구성원 목록 보기 | `aapb_status` | `{"view":"repositories","pageSize":10}` |
+| web의 기존 로컬 기록 읽기 | `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` |
+| 공통 지식에서 web 결정 찾기 | `aapb_search` | `{"recordSource":"workspace","query":"CSV","path":"knowledge","repo":"web","kind":"knowledge"}` |
+| 한 달 치 [작업 일지](durable-records.ko.md) 검색 | `aapb_search` | `{"query":"CSV","kind":"worklog","month":"2026-09"}` |
+| 공통 기록 검사 | `aapb_validate` | `{"recordSource":"workspace"}` |
 
-검색 종류는 `current`, `knowledge`, `worklog`, `other`입니다. `repo`는 등록된 구성원의 기록을 필터링하며 `recordSource`는 기록 출처를 선택합니다. 이어 읽기에는 같은 출처와 필터를 반복합니다. 어느 인자도 쓰기나 등록 변경을 허용하지 않습니다. [작업 공간](workspaces.ko.md)과 [오래 유지할 기록](durable-records.ko.md)을 참고하세요.
+`kind`에는 `current`, `knowledge`, `worklog`, `other` 중 하나를 씁니다. `"scope":"working"`을 지정하면 CURRENT.md, 지식 문서, 작업 일지 폴더 한 곳만 검색합니다. 더 넓게 찾으려면 이 옵션을 빼세요. 범위를 지정했다면 `path`는 결과의 `roots` 안에 있어야 합니다. 구버전 서버의 입력 항목에는 `scope`가 없을 수 있습니다.
 
-이전 서버는 이 옵션을 지원하지 않으므로 연결된 서버의 `aapb_search` 입력 스키마에 `scope`가 있는지 먼저 확인하세요. 생략하면 기존 검색 방식이 유지됩니다. `"scope":"working"`과 함께 `path`를 지정하면 응답의 `roots` 안에서 검색 대상을 더 좁힐 수 있습니다. 범위 밖 경로는 거부됩니다. 이 필터는 읽기 권한과 `aapb_validate`의 검사 범위를 바꾸지 않습니다. 비공개 파일 보호나 현행 결정 판정에는 사용할 수 없습니다.
+이 검색 조건은 비공개 파일을 숨기거나 검증 범위를 줄이지 않습니다. 기록이 서로 다르면 어느 쪽을 따를지는 근거를 보고 판단하세요.
 
 ## 읽을 수 있는 범위와 출력
 
-요청 범위는 시작한 프로젝트 또는 등록된 작업 공간의 기록 출처로 한정됩니다. 플레이북 기준 상대 경로를 사용하세요. 지원하지 않는 절대 경로, 링크, 정션, 읽을 수 없는 텍스트는 거부되거나 건너뛴 항목으로 표시됩니다. 결과를 해석하기 전에 경고를 확인하세요.
-
-`.ai-agent-playbook/CURRENT.md`를 읽으려면 `{"path":"CURRENT.md"}`를 전달합니다. 기본 시작 문서는 `{}`만 전달해도 읽습니다. 도구 인자에는 `.ai-agent-playbook/`을 붙이지 않습니다. 다른 기록은 상태 조회나 검색 결과에 나온 상대 경로를 사용하세요.
-
-본문은 기본 12,000자이며 조절할 수 있습니다. 긴 문서와 목록은 다음 부분을 요청할 커서를 반환합니다. MCP 결과 전체에는 별도로 UTF-8 기준 256 KiB 상한이 있습니다. 텍스트·구조화 표현과 부가 정보가 포함되며 JSON-RPC 전송 봉투는 제외합니다. 실제 크기 선택과 예시는 [응답 크기 안내](record-responses.ko.md)를 보세요.
+- 선택한 기록 폴더를 기준으로 경로를 입력하세요. `.ai-agent-playbook/CURRENT.md`를 읽으려면 `{"path":"CURRENT.md"}` 또는 `{}`를 보냅니다. 다른 파일은 상태 조회나 검색 결과의 경로를 복사하세요.
+- 시작한 프로젝트나 등록된 작업 공간의 기록만 읽습니다. 절대 경로, 링크, 정션 또는 읽을 수 없는 텍스트는 오류가 나거나 건너뛰었다는 경고가 표시될 수 있습니다.
+- 기본 본문 한도는 UTF-16 기준 12,000단위입니다. 긴 결과는 다음 페이지를 요청할 때 쓸 값인 커서를 돌려줍니다. 기록 위치와 검색 조건을 그대로 유지하세요. 전체 MCP 응답은 본문과 구조화된 결과, 부가 정보를 합쳐 UTF-8 기준 256 KiB까지입니다. JSON-RPC 전송 형식은 제외합니다. [응답 한도](record-responses.ko.md)에서 이어 읽는 법을 확인하세요.
 
 ## 쓰기와 문제 해결
 
-네 도구는 모두 읽기 전용입니다. 기록을 바꾸려면 권한이 있는 편집기나 [CLI](commands.ko.md)를 사용하세요. 연결을 바꿔도 앱이 가진 다른 파일 접근 권한은 바뀌지 않습니다.
+기록을 수정할 때는 쓰기 권한이 있는 편집기나 [CLI](commands.ko.md)를 사용하세요. 네 도구로 파일이나 구성원을 바꿀 수는 없습니다. 앱 자체의 파일 접근 권한은 별개입니다.
 
-| 증상 | 확인할 내용 |
+| 증상 | 해결 방법 |
 | --- | --- |
-| SDK 또는 Zod를 찾지 못함 | 두 패키지가 함께 있는 도구 폴더의 실행 파일을 지정했는지 확인하세요. 전역 명령은 다른 설치본일 수 있습니다. |
-| 다른 기록이 보이거나 기록이 없음 | 같은 설치본의 CLI로 대상 폴더, 구성원 등록, 기록 출처를 확인하세요. |
-| 모르는 항목이나 도구가 있음 | 서버의 도구 목록을 다시 읽고 실제 요청 인자와 입력 형식을 비교하세요. |
-| 결과가 잘림 | 같은 출처와 필터로 이어 읽으세요. 파일 내용이 바뀌었다면 처음부터 다시 요청하세요. |
+| SDK 또는 Zod를 찾지 못함 | 첫 번째 인자가 도구 폴더 안의 실행 파일을 가리키는지, 앱의 Node 버전이 맞는지 확인하세요. |
+| 기록이 없거나 다른 프로젝트가 나옴 | 같은 실행 파일로 프로젝트 경로, 구성원 등록 상태, 기록 위치를 확인하세요. |
+| 입력을 거절하거나 예전 도구가 보임 | 연결을 다시 시작한 다음 새 세션에서 도구와 입력 항목을 확인하세요. |
+| 결과가 잘림 | 커서로 이어 읽으세요. 파일을 수정했다면 처음부터 다시 검색하세요. |

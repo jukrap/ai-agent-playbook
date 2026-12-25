@@ -1,31 +1,29 @@
 # Your first ten minutes with AAPB
 
-When you open a project next week, which decision should you keep, what evidence supports it, and what should you check first? The [download example](../examples/continuity/README.md) shows a handoff that answers all three.
+[All guides](README.md) · [Korean](../translations/ko/docs/quick-start.ko.md)
 
-**Already have records?** Open the existing CURRENT.md first. If you only have START_HERE.md, [preview migration](migration.md). You can skip initial setup.
+A customer downloaded an empty CSV. You've checked the API and have to stop for the day. What would let someone else pick up the investigation tomorrow?
 
-## 1. Choose how to start
+In this exercise you'll save three lines in `.ai-agent-playbook/CURRENT.md`, then open a fresh session and see if it can find the next test.
 
-| What you need | What to do |
-| --- | --- |
-| Just a handoff | Save the [template](../templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md` and go to step 3 |
-| Setup, search and validation | Try the [local package](demo.md) with Node.js 18+ and npm, or use a verified 2.x installation |
-| One record for several repositories | Start in their parent folder and follow [Workspaces](workspaces.md) |
+- **Already have records?** Read your existing CURRENT.md and [check whether anything needs migrating](migration.md).
+- **Prefer a text editor?** Save the [template](../templates/project-playbook/CURRENT.md) at the path above in an empty practice folder. Skip to step 3. You can do the reading exercise without installing anything.
+- **Keeping a 1.x CLI?** [Try 2.0 in a separate folder](demo.md). A global install may replace 1.x.
 
-Check Git tracking and visibility before adding private details. Installing the CLI puts a program on your machine. Running `bootstrap` prepares a specific project's record folder. Neither registers an MCP server.
+## 1. Install the command once
 
-These examples use 2.0.0. The rest of the guide uses `aapb` for the 2.x executable. If you are using the source, run `node bin/aapb.mjs` from the checkout and add the same practice directory to each command. If you installed the [local package](demo.md), use its full executable path. Verify the version first.
+You'll need Node.js 18 or later and npm. If you've already installed 2.x, just check the version.
 
 ```sh
+npm install -g ai-agent-playbook
 aapb --version
-aapb bootstrap --help
 ```
 
-If you see 1.x, use the [version guide](versions/README.md) before proceeding. If the command is missing, check `node --version`, `npm --version` and the [executable location](lifecycle.md).
+Expect `2.x.x`. If you see [another version](versions/README.md) or a command error, [check the executable path](lifecycle.md) first. Installing the CLI leaves your project alone.
 
-## 2. Set up an empty practice project
+## 2. Set up a practice folder
 
-Run these commands in a terminal with the 2.x CLI available. Choose a fresh name if this directory exists.
+Start outside any existing project. Pick a fresh folder name if `aapb-demo` already exists.
 
 ```sh
 mkdir aapb-demo
@@ -33,15 +31,13 @@ cd aapb-demo
 aapb bootstrap --interactive
 ```
 
-| Screen | Choose | What to check |
-| --- | --- | --- |
-| Language | English | Language for the guide and new documents |
-| Setup | Quick setup | One new project, local Git exclusion inside a repository, no Git changes outside Git |
-| Review | Apply these changes | Confirm the record path and each file. Choose **Change a setting** to adjust one choice |
+Choose **English → Quick setup**. Check the folder and proposed files, then choose **Apply these changes**. To skip the language question next time, add `--lang en` or `--lang ko`.
 
-Use arrow keys or a number followed by Enter. If you provide `--lang en` or `--lang ko`, the guide skips the language question. An empty Enter never accepts a single choice. Press `b` to go back or `q` to cancel. For a rehearsal, add `--dry-run` and choose **Finish preview**. Run again without that flag to apply. If another writer changes the reviewed files, inspect the changes before trying again.
+- Use the arrows or a number, then Enter. Enter alone won't select a single choice. Press `b` to go back or `q` to cancel.
+- To rehearse, use `aapb bootstrap --interactive --dry-run` and choose **Finish preview**. Run again without `--dry-run` to apply.
+- Use **Change a setting** at review to adjust one choice. If someone edits the files during setup, inspect their changes before trying again.
 
-Quick setup leaves AGENTS.md untouched. The record folder contains one editable note and two management files.
+You should now see three files. Your editor may hide names starting with a dot.
 
 ```text
 .ai-agent-playbook/
@@ -50,23 +46,24 @@ Quick setup leaves AGENTS.md untouched. The record folder contains one editable 
   .ai-agent-playbook-install.json
 ```
 
-When setup edits an existing file such as Git’s local exclusion list, it also keeps a private [recovery backup](commands.md) in `archive/`. Do not share the backup.
+Edit **CURRENT.md**. AAPB manages the two JSON files. Quick setup leaves AGENTS.md unchanged.
 
-Choose **Customize one project** for writing guides, different Git rules or an AGENTS.md link. For a frontend and backend in the same repository, one project is enough. Choose **Shared workspace** for separate repositories that share a record. Existing setups use the custom flow and show saved choices.
+## 3. Leave the next test in writing
 
-## 3. Write the first handoff
-
-Open `.ai-agent-playbook/CURRENT.md` in your editor. Replace the prompts with the example below in the practice folder only.
+In your practice folder, replace the prompts in CURRENT.md with this fictional report.
 
 ```md
-# CSV export
-Keep the original column order. The API test passed.
-Next, download a sample from the browser and compare its header with the original.
+# Empty CSV export
+A customer downloaded a zero-byte CSV for March.
+The API returned 12 rows for March in our test account.
+Next, export March in the browser with that account and compare the response with the saved file.
 ```
 
-Save longer test evidence in a [worklog](durable-records.md) when you need to reproduce it. Keep useful references and personal notes in place. Link only evidence the intended reader can access.
+If the original test is hard to repeat, put the steps in a [worklog](durable-records.md) and link it here. Keep private notes and reference files where they belong. Only link material your reader can access.
 
-## 4. Try a new session
+## 4. Pick it up in a new session
+
+If you installed the CLI, open the same folder in a new terminal. If you used only the template, skip to the question below.
 
 ```sh
 aapb records read
@@ -74,17 +71,38 @@ aapb records search --query "CSV" --scope working
 aapb records validate
 ```
 
-Expect the text above and a match in CURRENT.md. Validation checks record structure and links. It cannot prove the browser download works. Ask a fresh session to read the file and identify the next test. It should point to the browser and the header comparison.
+The first command should print your note. The search should find CURRENT.md. Validation checks the records and links. The browser test is still open.
 
-## Repeat without prompts
+Give a new assistant access to the folder, or paste the note, and ask the following question.
 
-Use a new practice project for this alternative. `--yes` selects the quick defaults on a new project and reuses saved choices on existing setups. `--json` suppresses questions. **It can still write.** Keep `--dry-run` on the first command and inspect the proposed files and Git settings.
+> What did we check? What should I compare next? Leave the files unchanged.
+
+A useful answer mentions the **12 API rows** and the **browser response versus the saved file**. The cause is still unknown. See [a longer example with evidence and a decision](../examples/continuity/README.md).
+
+## Use it on your own project
+
+| Situation | Choose |
+| --- | --- |
+| One repository, even with a frontend and backend | **Quick setup** |
+| Add writing guides, choose a Git rule or link AGENTS.md | **Customize one project** |
+| Separate repositories sharing one set of records | **Shared workspace** in their [parent folder](workspaces.md) |
+
+In a Git repository, quick setup adds a local exclusion. Outside Git it skips that step. An ignore rule can affect linked worktrees and won't untrack files already committed. Check visibility before writing private details. If setup changes an existing file, keep the [recovery backup](commands.md) under `archive/` private.
+
+### Repeat setup without prompts
+
+In a new project, preview the quick defaults. In an existing setup, `--yes` reuses saved choices. Review the file list and Git settings.
 
 ```sh
 aapb bootstrap --yes --dry-run --json
+```
+
+To apply those choices, run this separately.
+
+```sh
 aapb bootstrap --yes --json
 ```
 
-Without `--yes`, noninteractive setup leaves Git rules untouched unless you select a mode. A local ignore rule can affect linked worktrees and never untracks files. Read the [command guide](commands.md) before changing rules on an existing project.
+**Keep `--dry-run` for previews.** `--json` skips questions and can still write files. Without `--yes`, noninteractive setup leaves Git rules alone unless you specify a mode.
 
-[All guides](README.md) · [Troubleshooting and upgrades](lifecycle.md) · [Optional MCP](mcp-permission-model.md)
+[All commands](commands.md) · [Optional MCP connection](mcp-permission-model.md)

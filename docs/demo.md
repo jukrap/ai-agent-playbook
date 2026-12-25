@@ -1,51 +1,79 @@
-# Try 2.0 without replacing your installed CLI
+# Try AAPB 2 alongside 1.x
 
-Use Node.js 18+ and npm. Start in the AAPB source checkout. Choose a new empty directory outside it and substitute its absolute path for `<lab>`. Keep your real project and any installed 1.x tools separate.
+[All guides](README.md) · [Korean](../translations/ko/docs/demo.ko.md)
 
-## 1. Choose what to test
+This exercise keeps the CLI in `tools/`, a new project in `project/` and a migration example in `old/`. All three live inside a disposable folder. Your global commands and app settings stay as they are.
 
-To run the source directly, use `node bin/aapb.mjs --version` from the checkout. For other commands, pass the project path explicitly. To verify what a user receives, **test the package** below. It runs outside the checkout, where development dependencies cannot hide missing files.
+## 1. Install a private copy
+
+Use Node.js 18+ and npm. From outside your projects, create a fresh folder. If the name is taken, choose a different one.
 
 ```sh
-npm pack --ignore-scripts --pack-destination "<lab>"
-cd "<lab>"
-npm install --prefix tools --ignore-scripts --no-audit --no-fund ./ai-agent-playbook-2.0.0.tgz
+mkdir aapb-lab
+cd aapb-lab
+```
+
+**From npm**, run this in the lab. If you're testing an archive, use the alternative below instead.
+
+```sh
+npm install --prefix tools --ignore-scripts ai-agent-playbook@2.0.0
+```
+
+<details>
+<summary>Install a GitHub download or a package built from source</summary>
+
+Put the trusted [2.0.0 archive](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0) in the lab. To build it yourself, open another terminal in the AAPB checkout and run `npm pack --ignore-scripts --pack-destination "<lab>"` with the absolute path to your lab.
+
+Back in the lab, use the exact filename you downloaded or packed.
+
+```sh
+npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.0.0.tgz
+```
+
+Running outside the checkout keeps development dependencies from hiding missing files. For a quick source check only, run `node bin/aapb.mjs --version` in the checkout.
+
+</details>
+
+**Check the local command.** It should print `2.0.0`. Keep this path throughout the exercise. Typing `aapb` alone could run 1.x.
+
+```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-Use the filename printed by `npm pack` if it differs. If you already have a trusted local archive, put it in the lab and start at `cd`. Expect `2.0.0` for this release. A bare `aapb` may still point to 1.x. Keep using the explicit path below. For installation from npm, see [installation and upgrades](lifecycle.md).
+## 2. Preview, then create the records
 
-## 2. Set up one practice project
-
-Stay in the lab. Installation placed the CLI in `tools/`. The next commands create an empty project and preview its records.
+Stay in `aapb-lab`.
 
 ```sh
 mkdir project
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records status project --json
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --records minimal --agents preserve --exclude none --dry-run --json
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --dry-run --json
 ```
 
-Expect `layout: "missing"` and then `writes: false`. Confirm that `project/` is empty. Remove `--dry-run` to create the records.
+Look for `"layout": "missing"` and then `"writes": false`. The project should still be empty. Now apply the plan.
 
 ```sh
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --records minimal --agents preserve --exclude none --json
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records read project
 ```
 
-Check `project/.ai-agent-playbook/` for `CURRENT.md`, `manifest.json` and `.ai-agent-playbook-install.json`. Edit only `CURRENT.md`. Record a decision and the remaining test from the [worked example](../examples/continuity/README.md). In a fresh terminal, return to the lab and repeat the read command. Can you identify the next test?
-
-## 3. Rehearse an upgrade
+Open `project/.ai-agent-playbook/CURRENT.md`. Replace its prompts with the [empty CSV example](quick-start.md). Leave the two JSON files alone. Try finding your note, then check whether the new project needs migration.
 
 ```sh
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records search project --query "CSV" --scope working
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate project --json
 ```
 
-Expect `mode: "current"` and empty `operations` and `conflicts`. To practice a change, create a second folder containing only `old/.ai-agent-playbook/START_HERE.md` with one fictional note. Run the following preview.
+The search should find CURRENT.md. The preview should show `"mode": "current"` with empty `operations` and `conflicts`. No conversion is needed.
+
+## 3. Practice migration with one old note
+
+Create an empty `old/.ai-agent-playbook/` directory. In a text editor, save `START_HERE.md` there with the line “Check the empty CSV in the browser.” Keep both folders in the lab.
 
 ```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate old --json
 ```
 
-Expect `mode: "entrypoint"` and one proposed file, `CURRENT.md`. Follow [apply and rollback](migration.md) using the same executable with `old` as the project. Test rollback before editing the new file. Check that the original note is intact.
+Expect `"mode": "entrypoint"` and just one proposed file, `CURRENT.md`. To [practice applying and undoing the change](migration.md), keep using the local command and pass `old` as the project. Roll back before editing CURRENT.md. Verify that your original sentence survives.
 
-No global CLI or MCP registration is needed. To test [MCP](mcp-permission-model.md), use another installation with both optional dependencies.
+[Install globally](lifecycle.md) · [Try MCP in a separate installation](mcp-permission-model.md) · [Explore a larger example](../examples/continuity/README.md)

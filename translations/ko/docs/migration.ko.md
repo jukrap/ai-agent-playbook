@@ -1,64 +1,82 @@
-# AAPB 2에서 기존 기록 사용하기
+# 기존 기록을 AAPB 2에서 이어 쓰기
 
-**이미 CURRENT.md가 있다면** 관리 파일 없이 직접 쓴 문서나 1.3의 최소 구성(minimal)과 표준 구성(standard)은 대부분 그대로 쓸 수 있다. 초기화하거나 변환하기 전에 먼저 미리 본다. 예전 스킬, 훅, MCP 설정은 [1.x에서 전환하기](lifecycle.ko.md)를 참고한다.
+[안내서 목록](README.ko.md) · [English](../../../docs/migration.md)
 
-## 1. 기록 위치 확인하기
+**우선 변경할 내용만 확인하세요.** CURRENT.md를 이미 쓰고 있다면 1단계에서 끝날 수도 있습니다. [CLI 업데이트, 기존 스킬 정리, MCP 전환](lifecycle.ko.md)과 기록 이전은 각각 따로 진행할 수 있습니다.
 
-아래 명령은 모두 버전을 확인한 2.x 실행 파일로 진행한다. [로컬 패키지 실습](demo.ko.md) 중이라면 실습 폴더에서 `aapb`를 `node tools/node_modules/ai-agent-playbook/bin/aapb.mjs`로 바꿔 실행한다. `<project>`에는 실습 시 `old`를, 본인 기록을 확인할 때는 실제 프로젝트 폴더를 넣는다.
+## 1. 무엇이 바뀌는지 확인하기
+
+프로젝트 폴더에서 터미널을 여세요. 모든 단계에서 AAPB 2.x를 사용합니다. 아래 명령은 파일을 읽기만 합니다.
 
 ```sh
 aapb --version
-aapb records status "<project>" --json
+aapb records status --json
 ```
 
-`layout`과 `entrypoint`를 확인한다. `layout`이 `missing`이면 경로와 [워크스페이스 선택](workspaces.ko.md)부터 점검한다. 등록된 저장소를 지정해도 공용 기록이 선택될 수 있다. 그 저장소에 따로 둔 기존 기록을 다루려면 모든 기록·이전·복구 명령에 `--record-source repo:<id>`를 붙인다. 기록 구성을 새로 준비할 때만 [초기화](quick-start.ko.md)를 진행한다.
+`layout`은 기록 구성, `entrypoint`는 처음 읽을 문서입니다. `layout`이 `missing`이면 우선 폴더를 제대로 열었는지 확인하세요. 새로 기록을 만들 때만 [초기 설정](quick-start.ko.md)을 진행합니다.
 
-## 2. 변경 내용 미리 보기
+- **[여러 저장소를 함께 쓸 때](workspaces.ko.md)** 등록된 저장소 안에서도 공용 기록이 선택될 수 있습니다. 그 저장소에 따로 둔 기록을 이전하려면 모든 기록 조회·이전·복구 명령에 `--record-source "repo:<id>"`를 붙이세요. `<id>`는 등록된 저장소 ID로 바꾸세요.
+- **[실습 중이라면](demo.ko.md)** 실습 폴더에서 계속 진행하세요. `aapb` 대신 `node tools/node_modules/ai-agent-playbook/bin/aapb.mjs`를 쓰고, `migrate old --json`이나 `migrate rollback old --backup "<backup>" --json`처럼 명령 뒤에 대상 폴더 `old`를 넣으세요.
 
 ```sh
-aapb migrate "<project>" --json
+aapb migrate --json
 ```
 
-미리보기는 파일을 바꾸지 않는다. `mode`, `operations`, `conflicts`를 읽는다. 기존 `migrate layout` 명령은 폐지됐다.
+먼저 `conflicts`를 확인하세요. 항목이 하나라도 있으면 **여기서 멈추세요.** 지원하지 않는 구성인지, 관리 파일이 바뀌었는지, 본문을 읽을 수 있는지 원본을 살펴보세요. 처음 읽을 문서는 UTF-8 형식이어야 하며 500,000바이트 이하여야 합니다.
 
-| 결과 | 다음 단계 |
+충돌이 없다면 `mode`와 변경할 파일 목록인 `operations`를 함께 보세요.
+
+| 결과 | 다음에 할 일 |
 | --- | --- |
-| `current`이고 작업과 충돌이 모두 비어 있음 | 여기서 끝난다. CURRENT.md를 계속 쓴다. 검토 표시가 남아 있다면 아래 절차에 따라 검토를 마친다. |
-| `entrypoint` | 시작 문서가 START_HERE.md뿐이다. 적용하면 원문 링크가 있는 검토용 CURRENT.md가 생긴다. 관리 파일에 `lang: "ko"`가 있으면 한국어로 작성된다. |
-| `layout`이고 파일 두 개의 변경을 제안함 | AAPB가 관리하는 structured 구성이다. 관리 주체와 저장된 해시를 확인한 뒤 `manifest.json`과 `.ai-agent-playbook-install.json`에 기록된 구성 정보만 최소 구성으로 바꾼다. |
-| 충돌 또는 오류 | 원본을 살핀다. 알 수 없는 구성, 관리 정보 불일치, 파일 읽기 오류를 확인한다. 시작 문서는 UTF-8로 읽을 수 있고 500,000바이트 이내여야 한다. |
+| `current`이고 변경할 파일이 없음 | CURRENT.md를 그대로 쓰세요. 관리 파일 없이 직접 쓴 경우와 1.3의 최소·표준 구성이 대개 여기에 해당합니다. 첫 줄에 `aapb-review`가 있다면 3단계에서 검토를 마치세요. |
+| `entrypoint` | START_HERE.md만 있고 CURRENT.md가 없습니다. 적용하면 원문 링크가 담긴 CURRENT.md 초안이 생깁니다. 관리 파일에 `"lang": "ko"`가 있으면 한국어로 작성됩니다. |
+| `layout`이고 변경할 파일이 두 개 | 기존 `structured` 구성의 관리 주체와 저장된 해시가 일치합니다. 적용하면 `manifest.json`과 `.ai-agent-playbook-install.json`에 기록된 구성만 `minimal`로 바뀝니다. |
 
-## 3. 검토한 변경 적용하기
+예전 `migrate layout` 명령은 사라졌습니다. 기존 문서와 참고 자료, 작업 일지는 원래 위치에 남습니다.
 
-숨김 파일과 Git에서 제외한 파일을 포함해 기록 폴더 전체를 따로 복사해 둔다. 먼저 실습용 사본에서 시험한다. 파일을 확인하고 교체하는 과정이 별개이므로 이전과 복구 중에는 다른 사람이나 도구의 편집을 멈춘다.
+## 2. 검토한 변경 적용하기
 
-```sh
-aapb migrate "<project>" --apply --json
-```
-
-`applied`가 참이면 반환된 `backup` 경로를 보관한다. 변경을 적용할 때마다 `archive/` 아래에 복구 파일이 하나씩 생긴다. 작업 일지, 지식 문서, 옛 파일과 참고 자료는 원래 자리에 남는다.
+숨김 파일과 Git에서 제외한 파일까지 **기록 폴더 전체를 백업하세요.** 먼저 별도 사본에서 연습하세요. 파일을 확인한 뒤 실제로 바꾸기까지 틈이 있으므로 이전과 복구 중에는 다른 사람이나 도구가 편집하지 않도록 해 주세요.
 
 ```sh
-aapb records read "<project>"
-aapb records validate "<project>" --json
+aapb migrate --apply --json
 ```
 
-복구를 연습한다면 문서를 편집하기 전에 4단계로 간다. 실제로 전환할 때는 새로 생긴 검토용 CURRENT.md를 START_HERE.md 및 현재 근거와 대조한다. 확인한 결정과 근거, 다음 검증 사항을 적고 첫 줄의 검토 표시를 지운다. 구성까지 바꿔야 한다면 `migrate`로 다시 미리 본다. 검토 표시가 남아 있으면 구성 변환을 보류한다. 문서 검사는 과거 결정이 지금도 유효한지 판단해 주지 않는다.
+`applied`가 `true`이면 **`backup`에 나온 경로를 그대로 보관하세요.** 변경을 적용할 때마다 `archive/` 아래에 복구 파일이 하나씩 생깁니다.
 
-## 4. 변경 되돌리기
-
-같은 프로젝트와 기록 출처에서 `archive/`를 포함해 반환된 `backup` 상대 경로를 그대로 사용한다. 해당 프로젝트에서 만든 신뢰할 수 있는 백업만 쓴다. 2.x의 `migrate`가 만든 백업에는 원래 기록 폴더 경로를 확인하는 정보가 들어 있다. 실습용 사본에서 만든 백업은 그 사본에서만 쓴다.
+## 3. 결과 확인하기
 
 ```sh
-aapb migrate rollback "<project>" --backup "<backup>" --json
+aapb records read
+aapb records validate --json
 ```
 
-미리보기에 예상한 변경만 나오고 충돌이 없으면 적용한다.
+**복구를 연습하고 있다면** 아무것도 편집하지 말고 바로 4단계로 가세요.
+
+CURRENT.md 첫 줄에 `<!-- aapb-review: ... -->`가 있다면 아직 초안입니다. START_HERE.md의 내용과 지금 상황을 비교하세요. 예컨대 예전 문서에 “빈 CSV 파일 확인”이라고 적혀 있다면 API 테스트를 통과했어도 브라우저에서 내려받은 파일은 따로 확인해야 합니다.
+
+확인한 결정과 근거, 다음에 할 일을 적고 첫 줄의 검토 표시를 지우세요. 기록 구성도 바꿔야 한다면 `aapb migrate --json`으로 다시 확인하세요. 검토 표시가 남아 있으면 AAPB가 구성 변경을 제안하지 않습니다.
+
+## 4. 이전 작업 한 번 되돌리기
+
+**이전할 때와 같은 프로젝트 폴더와 기록 출처**를 사용하세요. 2.x 복구 파일은 처음 만든 기록 폴더의 경로와 연결됩니다. 실습용 사본에서 만든 복구 파일은 원본 프로젝트에 쓰지 마세요.
+
+`<backup>`에 2단계에서 받은 신뢰할 수 있는 상대 경로를 `archive/`까지 포함해 넣으세요. 먼저 바뀔 내용을 확인합니다.
 
 ```sh
-aapb migrate rollback "<project>" --backup "<backup>" --apply --json
+aapb migrate rollback --backup "<backup>" --json
 ```
 
-이전 결과가 그대로일 때만 원래 내용을 복구하거나 검토용 문서를 지운다. 끝나면 원본을 다시 확인한다. 이후 편집, 설정 변경이나 원문 수정으로 복구가 막히면 두 버전을 보존하고 직접 대조한다. 도중에 중단됐다면 오류에 나온 백업으로 복구를 미리 본다.
+예상한 파일만 나오고 충돌이 없을 때 적용하세요.
 
-1.3의 숫자 형식 구성 백업에는 원래 복구 한도인 1,000,000바이트가 적용된다. 초기화할 때 반환된 복구 파일은 [초기화 복구 안내](commands.ko.md)에 따라 `aapb migrate bootstrap-rollback`으로 처리한다. 워크스페이스 등록 정보 백업도 별도로 구분한다.
+```sh
+aapb migrate rollback --backup "<backup>" --apply --json
+```
+
+기존 설정이 돌아왔는지, 또는 수정하지 않은 초안만 사라지고 START_HERE.md가 남았는지 확인하세요. 나중에 편집한 내용 때문에 복구가 막히면 두 버전을 보관하고 직접 대조하세요. 이전 도중 중단됐다면 오류에 나온 복구 파일로 미리보기를 실행하세요.
+
+### 다른 종류의 복구 파일
+
+- 초기 설정에서 생긴 복구 파일은 [초기 설정 복구 안내](commands.ko.md)에 따라 `aapb migrate bootstrap-rollback`을 사용하세요.
+- 저장소 등록 정보 백업은 [작업 공간의 등록 목록](workspaces.ko.md)을 복구할 때 사용합니다.
+- 1.3의 숫자 형식 구성 백업에는 기존 복구 한도인 1,000,000바이트가 적용됩니다.

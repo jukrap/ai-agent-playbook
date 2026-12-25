@@ -60,13 +60,16 @@ test('working search uses one authoring root and intersects it with path, kind a
   await put('workflows/plans/task.md');
   assert.deepEqual(paths(await search({ kind: 'worklog' })), [legacy]);
   await put('manifest.json', JSON.stringify({ recordPaths: { worklogs: 'team/logs' } }));
-  await put(custom);
+  await put(custom, 'D-8\nD-8 again\n');
   await put('team/logs/2026-11/prior.md');
   await put('team/logs-other/private.md');
   const current = await search({ month: '2026-12', kind: 'worklog' });
   assert.ok(current.roots.includes('team/logs'));
-  assert.deepEqual(paths(current), [custom]);
-  assert.deepEqual(paths(await search({ path: 'team/logs' })), ['team/logs/2026-11/prior.md', custom]);
+  assert.deepEqual(paths(current), [custom, custom]);
+  const grouped = await search({ view: 'files', path: 'team/logs', month: '2026-12', kind: 'worklog' });
+  assert.deepEqual(grouped.roots, current.roots);
+  assert.deepEqual(grouped.results, [{ ...current.results[0], matchCount: 2 }]);
+  assert.deepEqual(paths(await search({ path: 'team/logs', view: 'files' })), ['team/logs/2026-11/prior.md', custom]);
   assert.deepEqual(paths(await search({ path: 'knowledge', kind: 'worklog' })), []);
   for (const outside of ['archive', 'worklogs', legacy, 'team/logs-other']) {
     await assert.rejects(search({ path: outside }), /outside the working scope/);
@@ -103,11 +106,51 @@ test('working search reports unreadable records and skips linked directories ins
   const { root, put, search } = await fixture(t);
   await put('knowledge/large.md', 'x'.repeat(500_001));
   await put('archive/old.md');
-  await symlink(path.join(root, 'archive'), path.join(root, 'knowledge/link'), process.platform === 'win32' ? 'junction' : 'dir');
+  await symlink(path.join(root, 'archive'), path.join(root, 'knowledge/link.png'), process.platform === 'win32' ? 'junction' : 'dir');
   const result = await search({ view: 'warnings' });
   assert.equal(result.scan.complete, false);
   assert.deepEqual(result.results.map(w => w.code).sort(), ['linked-record', 'unreadable-record']);
   assert.deepEqual(paths(await search()), ['CURRENT.md', 'knowledge/web/rule.md']);
+  const grouped = await search({ view: 'files' });
+  assert.equal(grouped.scan.complete, false);
+  assert.equal(grouped.scan.unsupportedFiles, 0);
+  assert.deepEqual(grouped.warnings, result.warnings);
+});
+
+test('filtered search cursors expire when the workspace registry changes outside the filter', async (t) => {
+  const { put, search } = await fixture(t);
+  await put('knowledge/second.md');
+  const registry = (repositories) => put('workspace.json', JSON.stringify({ schemaVersion: 1, repositories }));
+  for (const view of ['files', 'results']) {
+    await registry([]);
+    const options = { view, path: 'knowledge', maxResults: 1 };
+    const cursor = (await search(options)).page.nextCursor;
+    assert.ok(cursor);
+    assert.equal((await search({ ...options, cursor })).results.length, 1);
+    await registry([{ id: 'api', path: 'api' }]);
+    await assert.rejects(search({ ...options, cursor }), { code: 'aapb.cursor-invalid' });
+  }
+});
+
+test('file summaries respect workspace repository filters and explicit record sources', async (t) => {
+  const { target, put, search } = await fixture(t);
+  await put('workspace.json', JSON.stringify({ schemaVersion: 1, repositories: [{ id: 'web', path: 'web' }] }));
+  const meta = { kind: 'knowledge', id: 'rule', topic: '', createdAt: '2026-12-25T00:00:00Z', repos: ['web'] };
+  await put('knowledge/web/rule.md', '<!-- aapb-record ' + JSON.stringify(meta) + ' -->\nD-8\nD-8\n');
+  const local = path.join(target, 'web', '.ai-agent-playbook');
+  await mkdir(local, { recursive: true });
+  await writeFile(path.join(local, 'CURRENT.md'), 'D-8 local\n');
+  const options = { view: 'files', repo: 'web' };
+  const shared = await search(options);
+  assert.equal(shared.recordSource, 'workspace');
+  assert.deepEqual(paths(shared), ['knowledge/web/rule.md']);
+  assert.equal(shared.results[0].matchCount, 2);
+  const member = await search({ ...options, recordSource: 'repo:web' });
+  assert.equal(member.recordSource, 'repo:web');
+  assert.deepEqual(paths(member), ['CURRENT.md']);
+  assert.equal(member.matchCount, 1);
+  await assert.rejects(search({ ...options, repo: 'unknown' }), /registered/);
+  await assert.rejects(search({ ...options, recordSource: 'repo:unknown' }), /Unknown repository/);
 });
 
 test('CLI and MCP expose the same working scope and reject an invalid scope without writes', async (t) => {

@@ -30,11 +30,18 @@ function records(result, lines) {
       for (const repo of result.repositories ?? []) lines.push(member(repo));
       break;
     case 'aapb.search':
-      lines.push(result.matchCount + ' matching lines · ' + result.scannedFiles + ' files searched' +
+      lines.push(result.matchCount + (result.matchCount === 1 ? ' matching line' : ' matching lines') +
+        (result.view === 'files' ? ' in ' + result.fileCount + (result.fileCount === 1 ? ' file' : ' files') : '') +
+        ' · ' + result.scannedFiles + (result.scannedFiles === 1 ? ' file searched' : ' files searched') +
         (result.scope ? ' · scope ' + result.scope : ''));
       for (const row of result.results) {
         if (result.view === 'warnings') lines.push(problem(row));
-        else lines.push(row.path + ':' + row.line + ':' + row.column + '  ' + row.text + (row.excerptTruncated ? ' [excerpt]' : ''));
+        else lines.push(row.path + ':' + row.line + ':' + row.column + '  ' + row.text +
+          (row.excerptTruncated ? ' [excerpt]' : '') +
+          (row.matchCount > 1 ? '  [' + row.matchCount + ' matching lines]' : ''));
+      }
+      if (result.view === 'files' && result.matchCount > result.fileCount) {
+        lines.push('First match per file. Use --view results without a cursor for individual lines.');
       }
       break;
     case 'aapb.validate':

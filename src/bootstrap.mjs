@@ -12,7 +12,7 @@ const exec = promisify(execFile);
 const PACKAGE_ROOT = fileURLToPath(new URL('../', import.meta.url));
 const MARKER = '.ai-agent-playbook-install.json';
 const MAX_BYTES = 500_000;
-const DOCS = ['CURRENT.md', 'manifest.json', MARKER, 'worklogs/README.md', 'knowledge/README.md', 'workspace.json'];
+const DOCS = ['CURRENT.md', 'GUIDE.md', 'manifest.json', MARKER, 'worklogs/README.md', 'knowledge/README.md', 'workspace.json'];
 const fail = (message, code = 'aapb.bootstrap-invalid') => Object.assign(new Error(message), { code });
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
 const slash = (value) => value.replaceAll('\\', '/');
@@ -140,27 +140,31 @@ function replaceBlock(original, id, pattern, add, warnings, label) {
 }
 
 // AGENTS.md belongs to the project. Append once, but never repair an existing block in place.
-function recordsGuidance(original, link, lang, warnings) {
+function recordsGuidance(original, name, lang, warnings) {
+  const link = `${name}/CURRENT.md`, guide = `${name}/GUIDE.md`;
   const start = '<!-- aapb:records:start -->', end = '<!-- aapb:records:end -->';
   const markers = original.match(/aapb\s*:\s*records\b/gi) ?? [];
   const links = [];
   for (const match of original.matchAll(/\]\([ \t]*<?([^\s()>]+)>?(?:[ \t]+"[^"\r\n]*")?[ \t]*\)/g)) {
     const target = slash(match[1]).split(/[?#]/, 1)[0].replace(/^\.\//, '');
     const directory = path.posix.basename(path.posix.dirname(target));
-    if (PLAYBOOK_NAMES.includes(directory.toLowerCase()) && /^(CURRENT|START_HERE)\.md$/i.test(path.posix.basename(target))) {
+    if (PLAYBOOK_NAMES.includes(directory.toLowerCase()) && /^(CURRENT|GUIDE|START_HERE)\.md$/i.test(path.posix.basename(target))) {
       links.push({ target, index: match.index });
     }
   }
   if (markers.length || links.length) {
     const first = original.indexOf(start), last = original.indexOf(end);
-    const valid = links.length === 1 && links[0].target === link &&
-      (!markers.length || (markers.length === 2 && first >= 0 && first < links[0].index && links[0].index < last));
+    // A 2.0 block with CURRENT.md alone is still valid and stays byte-identical.
+    const targets = new Set(links.map(({ target }) => target));
+    const valid = targets.size === links.length && targets.has(link) &&
+      links.every(({ target }) => target === link || target === guide) &&
+      (!markers.length || (markers.length === 2 && first >= 0 && links.every(({ index }) => first < index && index < last)));
     if (!valid) warnings.push(`AGENTS.md records guidance is incomplete, duplicated or points elsewhere. File preserved. Review the markers and link to ${link} manually.`);
     return null;
   }
   const guidance = lang === 'ko'
-    ? `이전 결정이나 진행 상황이 필요하면 [현재 상태](${link})를 읽고 관련 근거와 실제 작업 대상을 대조하세요. 목표·결정·검증 결과·다음 행동 중 하나라도 달라졌을 때만 기록하세요. 주 작업자 한 명이 근거를 먼저 남기고 기존 편집을 다시 확인한 뒤 현재 상태를 갱신하세요. 질문에 답할 때는 요청 없이 기록을 바꾸지 마세요.`
-    : `When prior decisions or progress matter, read [current state](${link}) and check the evidence against the actual work. Write only when the goal, decision, verification result or next action changes. Have one lead writer record evidence first, recheck for other edits, then update the current state. When answering a question, leave records unchanged unless asked.`;
+    ? `이전 작업을 이어갈 때 [현재 상태](${link})와 근거를 확인하세요. 저장 위치를 정할 때만 [안내](${guide})를 여세요. 목표·결정·검증 결과·다음 행동이 달라졌을 때만 한 명이 근거를 먼저 남기고 기존 편집을 확인한 뒤 현재 상태를 갱신하세요. 질문에 답할 때는 요청 없이 기록을 바꾸지 마세요.`
+    : `To resume work, check the [current state](${link}) and its evidence. Open the [guide](${guide}) only to choose where to save records. Write only when goals, decisions, verification results or next steps change. One writer saves evidence first, checks for other edits and updates the current state. For questions, leave records unchanged unless asked.`;
   const newline = original.includes('\r\n') ? '\r\n' : '\n';
   const separator = !original ? '' : original.endsWith('\n') ? newline : newline + newline;
   return separator + [start, guidance, end, ''].join(newline);
@@ -275,6 +279,8 @@ export async function planBootstrapProject(options) {
   if (value?.layoutKind === 'structured') {
     warnings.push('Structured layout preserved. Bootstrap does not convert an existing structured layout. Preview migration separately with aapb migrate --json.');
   }
+  const template = (name) => safePath(selected.repoRoot ?? PACKAGE_ROOT, selected.lang === 'ko'
+    ? `translations/ko/templates/project-playbook/${name}.ko.md` : `templates/project-playbook/${name}.md`);
   if (currentEntry.bytes === null) {
     // Guard absence too. A legacy entrypoint may arrive between planning and apply.
     if ((await inspect(await recordPath('START_HERE.md'))).bytes !== null) {
@@ -283,11 +289,24 @@ export async function planBootstrapProject(options) {
         : 'Review START_HERE.md first. Preview migration with aapb migrate --json or keep the original and write the current decisions in CURRENT.md before running setup again.',
       'aapb.bootstrap-legacy-entrypoint');
     }
-    const source = selected.lang === 'ko' ? 'translations/ko/templates/project-playbook/CURRENT.ko.md' : 'templates/project-playbook/CURRENT.md';
-    let current = await readText(await safePath(selected.repoRoot ?? PACKAGE_ROOT, source), MAX_BYTES);
+    let current = await readText(await template('CURRENT'), MAX_BYTES);
     if (selected.records === 'standard') current += selected.lang === 'ko' ? '\n[작업 기록](worklogs/README.md) · [지식 기록](knowledge/README.md)\n' : '\n[Worklogs](worklogs/README.md) · [Knowledge](knowledge/README.md)\n';
     await add(await recordPath('CURRENT.md'), current, 'CURRENT.md');
   } else preserved.push('CURRENT.md');
+  // A configured worklog directory may not exist until the first worklog.
+  // Do not claim its path (or an ancestor) as a file during an upgrade.
+  const worklogs = value?.recordPaths?.worklogs;
+  if (typeof worklogs === 'string' && slash(worklogs).split('/')[0].toLowerCase() === 'guide.md') {
+    throw fail(selected.lang === 'ko'
+      ? 'GUIDE.md가 manifest.json의 recordPaths.worklogs 경로와 겹칩니다. 일지 경로를 확인한 뒤 설정을 다시 시도하세요.'
+      : 'GUIDE.md conflicts with recordPaths.worklogs in manifest.json. Review the worklog path before retrying setup.',
+    'aapb.bootstrap-guide-conflict');
+  }
+  const guideEntry = await inspect(await recordPath('GUIDE.md'));
+  if (guideEntry.bytes === null) await add(guideEntry.file, await readBytes(await template('GUIDE'), MAX_BYTES), 'GUIDE.md');
+  else preserved.push('GUIDE.md');
+  const extraGuides = selected.records === 'standard' ? guides(selected.lang) : {};
+  const userFiles = ['CURRENT.md', 'GUIDE.md', ...Object.keys(extraGuides)];
   // Explicit metadata updates require matching AAPB ownership; editable documents stay intact.
   const manifest = json({ schemaVersion: '2', source: 'ai-agent-playbook', layoutKind: selected.records, kind: selected.kind, lang: selected.lang });
   if (manifestEntry.bytes === null) await add(manifestEntry.file, manifest, 'manifest.json');
@@ -303,7 +322,6 @@ export async function planBootstrapProject(options) {
       const changed = Object.entries(metadata).some(([key, next]) => (value?.[key] ?? defaults[key]) !== next);
       if (changed) {
         const proposed = json({ ...value, ...metadata });
-        const userFiles = ['CURRENT.md', ...(selected.records === 'standard' ? ['worklogs/README.md', 'knowledge/README.md'] : [])];
         const updatedMarker = value && typeof value === 'object' && !Array.isArray(value) && updateManifestOwnership(marker, pb.name, sha256(manifestEntry.bytes), sha256(proposed), userFiles);
         if (updatedMarker) {
           await add(manifestEntry.file, proposed, 'manifest.json', false);
@@ -313,9 +331,9 @@ export async function planBootstrapProject(options) {
     }
     if (!operations.some((op) => op.file === manifestEntry.file)) preserved.push('manifest.json');
   }
-  if (markerEntry.bytes === null) await add(markerEntry.file, json({ schemaVersion: 2, source: 'ai-agent-playbook', files: manifestEntry.bytes === null ? { 'manifest.json': sha256(manifest) } : {}, userFiles: ['CURRENT.md', ...(selected.records === 'standard' ? ['worklogs/README.md', 'knowledge/README.md'] : [])] }), MARKER);
+  if (markerEntry.bytes === null) await add(markerEntry.file, json({ schemaVersion: 2, source: 'ai-agent-playbook', files: manifestEntry.bytes === null ? { 'manifest.json': sha256(manifest) } : {}, userFiles }), MARKER);
   else if (!operations.some((op) => op.file === markerEntry.file)) preserved.push(MARKER);
-  if (selected.records === 'standard') for (const [name, body] of Object.entries(guides(selected.lang))) await add(await recordPath(name), body, name);
+  for (const [name, body] of Object.entries(extraGuides)) await add(await recordPath(name), body, name);
   if (selected.kind === 'workspace') {
     const entry = await inspect(await recordPath('workspace.json'));
     if (entry.bytes !== null) {
@@ -331,7 +349,7 @@ export async function planBootstrapProject(options) {
   }
   if (selected.agents === 'link') {
     const file = path.join(pb.root, 'AGENTS.md'), before = await inspect(file);
-    const suffix = recordsGuidance(textOf(before), `${pb.name}/CURRENT.md`, selected.lang, warnings);
+    const suffix = recordsGuidance(textOf(before), pb.name, selected.lang, warnings);
     if (suffix === null) preserved.push('AGENTS.md');
     else await add(file, Buffer.concat([before.bytes ?? Buffer.alloc(0), Buffer.from(suffix)]), 'AGENTS.md', false);
   }

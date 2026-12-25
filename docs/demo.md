@@ -1,4 +1,4 @@
-# Try AAPB 2 alongside 1.x
+# Try AAPB 2 without replacing your CLI
 
 [All guides](README.md) · [Korean](../translations/ko/docs/demo.ko.md)
 
@@ -13,28 +13,13 @@ mkdir aapb-lab
 cd aapb-lab
 ```
 
-**From npm**, run this in the lab. If you're testing an archive, use the alternative below instead.
+Download `ai-agent-playbook-2.1.0.tgz` and `SHA256SUMS.txt` from the [2.1.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0) into this folder. Check the SHA-256 of the archive against the list before installing.
 
 ```sh
-npm install --prefix tools --ignore-scripts ai-agent-playbook@2.0.0
+npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.1.0.tgz
 ```
 
-<details>
-<summary>Install a GitHub download or a package built from source</summary>
-
-Put the trusted [2.0.0 archive](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0) in the lab. To build it yourself, open another terminal in the AAPB checkout and run `npm pack --ignore-scripts --pack-destination "<lab>"` with the absolute path to your lab.
-
-Back in the lab, use the exact filename you downloaded or packed.
-
-```sh
-npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.0.0.tgz
-```
-
-Running outside the checkout keeps development dependencies from hiding missing files. For a quick source check only, run `node bin/aapb.mjs --version` in the checkout.
-
-</details>
-
-**Check the local command.** It should print `2.0.0`. Keep this path throughout the exercise. Typing `aapb` alone could run 1.x.
+**Check the local command.** It should print the version you chose. Keep this path throughout the exercise. Typing `aapb` alone could run your global CLI.
 
 ```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs --version
@@ -47,13 +32,13 @@ Stay in `aapb-lab`.
 ```sh
 mkdir project
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records status project --json
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --dry-run --json
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --lang en --dry-run --json
 ```
 
 Look for `"layout": "missing"` and then `"writes": false`. The project should still be empty. Now apply the plan.
 
 ```sh
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --lang en
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records read project
 ```
 
@@ -65,6 +50,12 @@ node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate project --json
 ```
 
 The search should find CURRENT.md. The preview should show `"mode": "current"` with empty `operations` and `conflicts`. No conversion is needed.
+
+**In 2.1.0**, look for GUIDE.md next to CURRENT.md. Quick setup creates no empty folders. The CSV example gives one file above and two matching lines below.
+
+```sh
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records search project --query "CSV" --scope working --view results
+```
 
 ## 3. Practice migration with one old note
 

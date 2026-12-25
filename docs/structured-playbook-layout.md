@@ -20,7 +20,8 @@ Only create the last two files when you have something to put in them. [Write a 
 
 1. Check for existing records and decide who should see them.
 2. For a new project, save the [template](../templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md`. Replace the prompts with your goal, constraints, verified result and next action.
-3. Link to a decision once the file exists. From CURRENT.md, a relative link looks like `[CSV export rules](knowledge/csv-export.md)`.
+3. To keep a [folder guide](../templates/project-playbook/GUIDE.md), save it as `GUIDE.md` beside CURRENT.md. If you keep only CURRENT.md, remove the sentence about GUIDE.md.
+4. Link to a decision once the file exists. From CURRENT.md, a relative link looks like `[CSV export rules](knowledge/csv-export.md)`.
 
 If the whole team can read the records, consider adding this to your project instructions.
 
@@ -28,14 +29,17 @@ If the whole team can read the records, consider adding this to your project ins
 
 ## What bootstrap creates
 
-A new single project starts with three files. The last two are managed by AAPB. If you started with just a Markdown file, you don't need to create them yourself.
+A new single project starts with four files. Edit CURRENT.md as work progresses. Consult GUIDE.md only when choosing a location. AAPB manages the two JSON files. You can skip them when writing by hand.
 
 ```text
 .ai-agent-playbook/
   CURRENT.md
+  GUIDE.md
   manifest.json
   .ai-agent-playbook-install.json
 ```
+
+The default is still called `minimal` in the manifest. It creates no empty folders or per-folder guides. Running setup again preserves existing CURRENT.md and GUIDE.md files and adds a missing guide. Preview with `aapb bootstrap --dry-run` first. Existing records stay in place.
 
 | Choice | Additional files |
 | --- | --- |
@@ -46,9 +50,15 @@ A new single project starts with three files. The last two are managed by AAPB. 
 
 The ownership file and recovery journals don't count as searchable records. See [setup options](commands.md#setup-options) for details.
 
+## Choose a folder when you first save a file
+
+The [17 suggested locations](../templates/project-playbook/GUIDE.md) are optional. Add your own subfolders as needed. Keep existing topic files directly under `knowledge/`. For example, you can put a comparison in `knowledge/research/`, a decision in `knowledge/decisions/` and a component map in `knowledge/architecture/`. Link the decision to the evidence that led to it.
+
+Use `plans/` for unfinished work. Keep a screenshot in `artifacts/screenshots/`, a state dump in `artifacts/snapshots/` and a finished report in `artifacts/reports/`. Summarize what each proves in the worklog. Use a relative link from the log to the file. Find images, CSV files and archives through those links or your file manager. AAPB doesn't search their contents.
+
 ## Keep notes, references and old files
 
-Keep useful files where they are. If you want separate folders, try `notes/` for personal thoughts, `references/` for sources and `archive/legacy/` for old versions. Keep private files out of shared repositories and back them up separately.
+Keep useful files where they are. If you want separate folders, try `notes/` for personal thoughts, `references/` for sources and `archive/legacy/` or your own archive subfolder for old versions. Leave recovery journals untouched. Keep private files out of shared repositories and back them up separately.
 
 Ordinary searches can find these files. [Working scope](record-responses.md) skips them when you only want current work. Anyone with filesystem access may still read them.
 
@@ -72,7 +82,7 @@ New-Item -ItemType Directory -Force -Path .ai-agent-playbook/cache/tools, .ai-ag
 
 Before installing anything, verify the source and version. Record the purpose, source, version, relative install path, reinstall command and a test in `knowledge/project-tools.md`. Run the project's copy by its explicit path. Keep credentials and irreplaceable data out of both folders.
 
-**Why avoid `archive/tools/`?** AAPB 2.0 skips directories named `cache`, `tmp`, `node_modules` and `.venv` during record scans. Ordinary searches can still find an installer's README or package.json under `archive/` or `tools/`. Scan exclusions don't prevent Git, backups or other programs from reading those files. Check your backup rules separately. Leave working installations in place until you've tested a replacement.
+**Why avoid `archive/tools/`?** AAPB skips directories named `cache`, `tmp`, `node_modules` and `.venv` during record scans. Ordinary searches can still find an installer's README or package.json under `archive/` or `tools/`. Scan exclusions don't prevent Git, backups or other programs from reading those files. Check your backup rules separately. Leave working installations in place until you've tested a replacement.
 
 ## Find an existing record
 

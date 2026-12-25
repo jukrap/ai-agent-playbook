@@ -8,7 +8,8 @@
 | --- | --- |
 | Use `aapb` from any folder | Install globally below |
 | Keep 1.x available while testing 2.x | [Install a separate copy](demo.md) |
-| Continue an existing project | [Check the records before changing anything](migration.md) |
+| Continue a 2.0 project | [Keep existing records and preview GUIDE.md](#keep-using-a-20-project) |
+| Convert older records | [Check the records before changing anything](migration.md) |
 | Let an app read records through four tools | [Connect MCP separately](mcp-permission-model.md) |
 
 ## Install or update the global CLI
@@ -21,7 +22,14 @@ aapb --version
 ai-agent-playbook --version
 ```
 
-Both names should print the same 2.x version. The command follows npm’s `latest` tag. Use `ai-agent-playbook@2` to stay on 2.x or `ai-agent-playbook@2.0.0` to pin this release.
+Both names should print the same version. The command follows npm’s `latest` tag. To update within 2.x, use this instead. Replace `@2` with `@2.0.0` to pin that release.
+
+```sh
+npm install -g ai-agent-playbook@2
+aapb --version
+```
+
+To test [2.1.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0), use the [isolated package walkthrough](demo.md) without replacing your global CLI.
 
 ### Which copy am I running?
 
@@ -51,9 +59,28 @@ Open a terminal **in the project folder**. Start the guided setup.
 aapb bootstrap --interactive
 ```
 
-Choose **Quick setup** to create CURRENT.md and two management files. This preserves AGENTS.md and uses a local Git exclusion inside a repository. Outside Git it skips exclusion.
+Choose **Quick setup** for CURRENT.md, two management files and, in 2.1, GUIDE.md. This preserves AGENTS.md and uses a local Git exclusion inside a repository. Outside Git it skips exclusion.
 
-Choose **Customize one project** to add writing guides and a link in AGENTS.md. Review the proposed files before applying. Check the result with `aapb records read`. The [first ten minutes](quick-start.md) walk through a complete example.
+Choose **Customize one project** to select a Git rule or link AGENTS.md. Review the proposed files before applying. Check the result with `aapb records read`. The [first ten minutes](quick-start.md) walk through a complete example.
+
+## Keep using a 2.0 project
+
+Updating the CLI leaves your records in place. You can search immediately. In 2.1, text searches default to `--view files`. Use `--view results` if a script expects individual lines. JSON and MCP still default to `results`.
+
+**Want GUIDE.md?** With the 2.1 CLI, preview setup in the project or shared workspace root. In the [lab](demo.md), use the local executable and pass the project path.
+
+```sh
+aapb --version
+aapb records status --json
+aapb bootstrap --dry-run --json
+```
+
+Check the target, `operations`, `preserved` and `warnings`. Setup keeps your existing CURRENT.md and GUIDE.md. The 2.1 wizard skips the layout question. A saved `standard` setting or explicit `--records standard` also adds any missing worklog and knowledge READMEs. To apply the reviewed plan, run this separately.
+
+```sh
+aapb bootstrap --json
+aapb records validate --json
+```
 
 ## Switch from 1.x
 

@@ -1,4 +1,4 @@
-# 기존 1.x를 유지하면서 2.0 실습하기
+# 기존 명령을 유지하면서 AAPB 2 실습하기
 
 [안내서 목록](README.ko.md) · [English](../../../docs/demo.md)
 
@@ -13,28 +13,13 @@ mkdir aapb-lab
 cd aapb-lab
 ```
 
-**npm에서 설치하려면** 여기서 아래 명령을 실행하세요. 압축 파일을 시험하려면 이 명령을 건너뛰고 바로 아래의 설명을 펼치세요.
+[2.1.0 릴리스](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0)에서 `ai-agent-playbook-2.1.0.tgz`와 `SHA256SUMS.txt`를 이 폴더로 내려받으세요. 압축 파일의 SHA-256이 목록과 일치하는지 확인한 뒤 설치하세요.
 
 ```sh
-npm install --prefix tools --ignore-scripts ai-agent-playbook@2.0.0
+npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.1.0.tgz
 ```
 
-<details>
-<summary>GitHub에서 내려받거나 소스에서 만든 압축 파일로 설치하기</summary>
-
-출처를 확인한 [2.0.0 압축 파일](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.0.0)을 실습 폴더에 넣으세요. 직접 만들려면 AAPB 소스 루트에서 새 터미널을 열고 `npm pack --ignore-scripts --pack-destination "<lab>"`을 실행하세요. `<lab>`에는 실습 폴더의 절대 경로를 넣습니다.
-
-다시 실습 폴더에서 내려받거나 만든 파일의 이름에 맞춰 설치하세요.
-
-```sh
-npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.0.0.tgz
-```
-
-소스 폴더 안에서는 개발용 패키지가 이미 설치돼 있어 배포 파일이 빠져도 명령이 실행될 수 있습니다. 소스 버전만 확인하려면 소스 루트에서 `node bin/aapb.mjs --version`을 실행하세요.
-
-</details>
-
-**실습용 명령을 확인하세요.** `2.0.0`이 나오면 됩니다. `aapb`만 입력하면 기존 1.x가 실행될 수 있어 실습 내내 아래 경로를 씁니다.
+**실습용 명령을 확인하세요.** 선택한 버전이 나오면 됩니다. `aapb`만 입력하면 기존 전역 명령이 실행될 수 있어 실습 내내 아래 경로를 씁니다.
 
 ```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs --version
@@ -47,13 +32,13 @@ node tools/node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```sh
 mkdir project
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records status project --json
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --dry-run --json
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --lang ko --dry-run --json
 ```
 
 상태 조회에서 `"layout": "missing"`, 미리보기에서 `"writes": false`를 찾으세요. 프로젝트 폴더가 여전히 비어 있는지 확인하고 적용하세요.
 
 ```sh
-node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs bootstrap project --yes --lang ko
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records read project
 ```
 
@@ -65,6 +50,12 @@ node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate project --json
 ```
 
 검색 결과에 CURRENT.md가 나와야 합니다. 미리보기에서 `"mode": "current"`가 나오고 `operations`와 `conflicts`가 비어 있다면 바꿀 게 없습니다.
+
+**2.1.0에서는** CURRENT.md 옆에 GUIDE.md도 생깁니다. 빠른 설정은 빈 폴더를 만들지 않습니다. CSV 예시를 그대로 썼다면 앞의 검색 결과에는 파일 하나가, 아래 명령의 결과에는 일치한 줄 두 개가 나옵니다.
+
+```sh
+node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records search project --query "CSV" --scope working --view results
+```
 
 ## 3. 옛 문서 한 장으로 이전 연습하기
 

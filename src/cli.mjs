@@ -126,7 +126,9 @@ export async function runCli(argv, io = {}) {
     } else if (command === 'records' && sub === 'read') {
       result = await playbookRead({ target, recordSource: flags['record-source'], path: flags.path, startLine: flags['start-line'], endLine: flags['end-line'], cursor: flags.cursor, maxChars: flags['max-chars'] });
     } else if (command === 'records' && sub === 'search') {
-      result = await playbookSearch({ target, recordSource: flags['record-source'], scope: flags.scope, path: flags.path, repo: flags.repo, month: flags.month, kind: flags.kind, query: flags.query, view: flags.view, cursor: flags.cursor, maxResults: flags['max-results'], maxChars: flags['max-chars'] });
+      // Keep the line-based JSON contract for scripts. The terminal previews one hit per file.
+      const view = flags.view ?? (flags.json ? 'results' : 'files');
+      result = await playbookSearch({ target, recordSource: flags['record-source'], scope: flags.scope, path: flags.path, repo: flags.repo, month: flags.month, kind: flags.kind, query: flags.query, view, cursor: flags.cursor, maxResults: flags['max-results'], maxChars: flags['max-chars'] });
     } else if (command === 'records' && sub === 'validate') {
       result = await playbookValidate({ target, recordSource: flags['record-source'], view: flags.view, cursor: flags.cursor, pageSize: flags['page-size'], maxChars: flags['max-chars'] });
     } else if (command === 'workspace') {

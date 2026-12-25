@@ -49,6 +49,7 @@ for (const [lang, withGit] of [['ko', true], ['en', false]]) {
       assert.equal(q.id, 'review');
       journalShown = q.reviewText.includes("archive/bootstrap-");
       assert.match(q.reviewText, /CURRENT\.md/);
+      assert.match(q.reviewText, /GUIDE\.md/);
       assert.match(q.reviewText, /AGENTS\.md/);
       assert.equal(q.review.exclude, withGit ? 'local' : 'none');
       assert.deepEqual(await treeSnapshot(f.root), before);
@@ -59,9 +60,11 @@ for (const [lang, withGit] of [['ko', true], ['en', false]]) {
     assert.equal(journalShown, Boolean(result.backup));
     assert.equal(result.selection.records, 'minimal');
     assert.equal(await readFile(instructions, 'utf8'), 'Existing rules\r\n');
-    assert.match(await readFile(path.join(result.recordDirectory, 'CURRENT.md'), 'utf8'), withGit ? /현재 상태/ : /Current state/);
+    const current = await readFile(path.join(result.recordDirectory, 'CURRENT.md'), 'utf8');
+    assert.match(current, withGit ? /현재 상태/ : /Current state/);
+    assert.match(current, /GUIDE\.md/);
     if (withGit) await f.git(f.target, 'check-ignore', '.ai-agent-playbook/CURRENT.md');
-    assert.equal(result.operations.length, withGit ? 4 : 3);
+    assert.equal(result.operations.length, withGit ? 5 : 4);
   });
 }
 
@@ -71,6 +74,7 @@ test('quick review can go back, customize a single option and cancel without wri
   const answers = ['ko', 'quick', PROMPT_BACK, 'quick', 'edit', 'agents', 'link', 'no'];
   const result = await runBootstrapSetup(f.options, { interactive: true, ask: (q) => {
     assert.equal(q.id, steps.shift());
+    if (q.id === 'edit') assert.ok(!q.choices.some((choice) => choice.value === 'records'));
     if (!steps.length) assert.ok(q.review.operations.includes('AGENTS.md'));
     return answers.shift();
   } });
@@ -128,14 +132,14 @@ test('--yes selects minimal defaults, honors explicit undefined options and crea
 
 test('injected wizard asks language first, explains exclusion differences and returns options directly', async (t) => {
   const f = await fixture(t, true), questions = [], before = await treeSnapshot(f.root);
-  const answer = { lang: 'ko', kind: 'single', exclude: 'shared', records: 'standard', agents: 'link', review: 'yes' };
+  const answer = { lang: 'ko', kind: 'single', exclude: 'shared', agents: 'link', review: 'yes' };
   const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => { questions.push(question); return answer[question.id]; } });
-  assert.deepEqual(questions.map((q) => q.id), ['lang', 'kind', 'exclude', 'records', 'agents', 'review']);
+  assert.deepEqual(questions.map((q) => q.id), ['lang', 'kind', 'exclude', 'agents', 'review']);
   for (const question of questions.slice(1)) assert.match(question.message, /[가-힣]/);
   const exclude = questions.find((q) => q.id === 'exclude');
   assert.match(exclude.choices.find((c) => c.value === 'global').description, /모든 저장소/);
   assert.match(exclude.choices.find((c) => c.value === 'shared').description, /\.gitignore/);
-  assert.equal(selected.lang, 'ko'); assert.equal(selected.exclude, 'shared'); assert.equal(selected.records, 'standard');
+  assert.equal(selected.lang, 'ko'); assert.equal(selected.exclude, 'shared'); assert.equal(selected.records, 'minimal');
   assert.ok(questions.at(-1).review.operations.includes('AGENTS.md'));
   assert.deepEqual(await treeSnapshot(f.root), before);
   await bootstrapProject(selected);
@@ -147,7 +151,7 @@ test('Korean minimal review lists only planned files and explains a preserved st
   const f = await fixture(t);
   await writeFile(path.join(f.target, 'AGENTS.md'), '[기존 기록](.ai-playbook/CURRENT.md)\n');
   const before = await treeSnapshot(f.root);
-  const answer = { lang: 'ko', kind: 'single', exclude: 'none', records: 'minimal', agents: 'link', review: 'yes' };
+  const answer = { lang: 'ko', kind: 'single', exclude: 'none', agents: 'link', review: 'yes' };
   const questions = [];
   const selection = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => {
     questions.push(q);
@@ -155,7 +159,7 @@ test('Korean minimal review lists only planned files and explains a preserved st
   } });
   const { review, reviewText } = questions.at(-1);
   assert.match(reviewText, /마커와 \.ai-agent-playbook\/CURRENT\.md 링크/);
-  assert.deepEqual(review.operations.slice().sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'manifest.json']);
+  assert.deepEqual(review.operations.slice().sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'GUIDE.md', 'manifest.json']);
   assert.ok(review.preserved.includes('AGENTS.md'));
   assert.deepEqual(await treeSnapshot(f.root), before);
   assert.deepEqual((await bootstrapProject(selection)).operations, review.operations);
@@ -163,7 +167,7 @@ test('Korean minimal review lists only planned files and explains a preserved st
 
 test('cancellation at each question and final review leaves files and Git home identical', async (t) => {
   const f = await fixture(t, true), before = await treeSnapshot(f.root);
-  const answer = { lang: 'en', kind: 'single', exclude: 'global', records: 'standard', agents: 'link', review: 'yes' };
+  const answer = { lang: 'en', kind: 'single', exclude: 'global', agents: 'link', review: 'yes' };
   for (const stop of Object.keys(answer)) {
     const output = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => question.id === stop ? null : answer[question.id] });
     assert.equal(output, null);
@@ -181,7 +185,7 @@ test('workspace wizard registers a chosen subset and never silently selects all 
   const before = await treeSnapshot(f.root);
   const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => {
     questions.push(question);
-    return { lang: 'en', kind: 'workspace', prepare: 'ready', repositories: 'alpha,gamma', exclude: 'none', records: 'standard', agents: 'preserve', review: true }[question.id];
+    return { lang: 'en', kind: 'workspace', prepare: 'ready', repositories: 'alpha,gamma', exclude: 'none', agents: 'preserve', review: true }[question.id];
   } });
   assert.deepEqual(selected.repositories.map((repo) => repo.id), ['alpha', 'gamma']);
   assert.equal(questions.find((q) => q.id === 'repositories').defaultValue, undefined);
@@ -197,6 +201,9 @@ test('wizard uses existing manifest language/layout, explicit flags remain promp
   const questions = [];
   const options = await prepareBootstrapOptions(f.options, { interactive: true, ask: (question) => { questions.push(question); return question.defaultValue; } });
   assert.equal(options.lang, 'ko'); assert.equal(options.records, 'standard'); assert.equal(options.exclude, 'shared');
+  assert.ok(!questions.some((q) => q.id === 'records'));
+  assert.deepEqual(questions.at(-1).review.operations, []);
+  assert.match(questions.at(-1).reviewText, /GUIDE\.md.*README/);
   assert.match(questions[0].message, /[가-힣]/);
   assert.equal((await prepareBootstrapOptions({ ...f.options, lang: 'en', records: 'minimal' }, { yes: true })).lang, 'en');
 });
@@ -283,13 +290,13 @@ test('back navigation and one-field review edits preserve previous answers witho
   const selected = await prepareBootstrapOptions(f.options, { interactive: true, ask: (q) => {
     visits[q.id] = (visits[q.id] ?? 0) + 1;
     if (q.id === 'kind') return 'single';
-    if (q.id === 'records' && visits.records === 1) return PROMPT_BACK;
+    if (q.id === 'agents' && visits.agents === 1) return PROMPT_BACK;
     if (q.id === 'exclude') return visits.exclude === 3 ? 'none' : 'shared';
     if (q.id === 'review' && visits.review === 1) return 'edit';
     if (q.id === 'edit') return 'exclude';
     return q.defaultValue;
   } });
-  assert.equal(visits.exclude, 3); assert.equal(visits.records, 2); assert.equal(visits.agents, 1);
+  assert.equal(visits.exclude, 3); assert.equal(visits.records, undefined); assert.equal(visits.agents, 2);
   assert.equal(selected.exclude, 'none'); assert.equal(selected.records, 'minimal');
   assert.deepEqual(await treeSnapshot(f.root), before);
 });

@@ -4,6 +4,14 @@
 
 Dates follow the [npm registry](https://registry.npmjs.org/ai-agent-playbook) in UTC.
 
+## 2.1.0
+
+[What changed in 2.1.0 and how to undo setup changes](docs/versions/2.1.0.md)
+
+- **Setup** adds an editable GUIDE.md alongside CURRENT.md. The wizard skips the layout question. A saved `standard` layout or `--records standard` still includes both extra writing guides. Existing 2.0 records need no migration.
+- **Plain-text search** shows the first matching line per file and a count when several lines match. Use `--view results` for individual lines. JSON and MCP still return lines by default.
+- **Large collections of screenshots** no longer consume the 2,000-entry traversal allowance. Regular files with unsupported extensions have a separate limit of 10,000. Check `scan.complete` before relying on the counts.
+
 ## 2.0.0 · 2026-12-25
 
 AAPB now focuses on the project records you take from one session to the next. **Upgrading the CLI leaves your records, installed skills and app settings in place.**

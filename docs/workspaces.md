@@ -32,7 +32,7 @@ aapb bootstrap --interactive --lang en
 
 1. Choose **Shared workspace** and confirm the parent and record folders.
 2. Choose **Find repositories**. Press Space on `apps/web` and `services/api`, then Enter. Only checked folders count.
-3. Review the two members, Git rules, guides and instructions before applying.
+3. Review the two members, Git rules and AGENTS.md instructions before applying. [2.1.0](versions/2.1.0.md) includes one shared GUIDE.md and skips the layout question.
 
 If a folder is missing, prepare it in another terminal and press `r` to rescan. Discovery skips links and junctions and has a scan limit. You can confirm an empty workspace and register members later. See [keyboard controls](commands.md#keyboard-controls).
 
@@ -41,13 +41,13 @@ If a folder is missing, prepare it in another terminal and press `r` to rescan. 
 Preview first. Explicit paths can also select existing folders without Git. This example assumes the parent is outside Git and adds a link to the shared records in the parent AGENTS.md. Switch `link` to `preserve` to leave it alone.
 
 ```sh
-aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang en --dry-run
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang en --dry-run
 ```
 
 If the preview matches your intent, apply the same choices. Repeat any edits you made above.
 
 ```sh
-aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang en
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang en
 ```
 
 ### Verify either setup
@@ -72,11 +72,13 @@ aapb records read --record-source workspace
 
 **Find web decisions in shared records**
 
+Follow the links in CURRENT.md first. If a decision is missing, search shared knowledge.
+
 ```sh
-aapb records search --query "CSV" --repo web --record-source workspace
+aapb records search --query "CSV" --path knowledge --repo web --record-source workspace
 ```
 
-`--repo web` filters by member tags or the `repos/web/` path. It also recognizes records from a selected `repo:web` source. If older entries lack tags, try the shared search without `--repo web`.
+`--repo web` filters by member tags or the `repos/web/` path. It also recognizes records from a selected `repo:web` source. If older entries lack tags, remove `--repo web`. Remove `--path knowledge` to include other paths such as `repos/web/`.
 
 **Open the web repository's own records**
 

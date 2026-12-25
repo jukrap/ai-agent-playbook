@@ -53,11 +53,11 @@ export async function prepareBootstrapOptions(options, io = {}) {
     git = await inspectBootstrapGit(selected.target); saved = await readBootstrapDefaults(selected.target);
   };
   const steps = () => ['lang', ...(context.root !== selected.target && context.workspace ? ['scope'] : []), 'kind',
-    ...(selected.kind === 'workspace' && !context.workspace ? ['prepare', 'repositories'] : []), 'exclude', 'records', 'agents', 'review'];
+    ...(selected.kind === 'workspace' && !context.workspace ? ['prepare', 'repositories'] : []), 'exclude', 'agents', 'review'];
   const titles = () => ({ lang: 'Language / 언어 선택', scope: t('Choose the shared setup location', '공통 기록의 설정 위치를 확인하세요'),
     kind: t('How would you like to set up records?', '기록을 어떻게 설정할까요?'), prepare: t('Check the parent folder', '상위 폴더를 확인하세요'),
     repositories: t('Select repositories to share the records', '공통 기록을 사용할 저장소를 선택하세요'), exclude: t('How should Git treat the record folder?', 'Git에서 기록 폴더를 어떻게 제외할까요?'),
-    records: t('Which record guides do you need?', '어떤 기록 안내가 필요한가요?'), agents: t('Connect agent instructions to the records?', '에이전트 지침에 기록을 연결할까요?'),
+    agents: t('Connect agent instructions to the records?', '에이전트 지침에 기록을 연결할까요?'),
     review: t('Review', '적용 확인') });
   const question = (id, extra = {}) => ({ id, lang: lang(), message: titles()[id], allowBack: id !== 'lang', ...extra });
   let position = options.lang ? 1 : 0, editing = false, quick = false;
@@ -125,8 +125,8 @@ export async function prepareBootstrapOptions(options, io = {}) {
         continue;
       }
       if (id === 'review') {
-        const normalized = normalizeBootstrapOptions(selected);
-        const plan = await planBootstrapProject(normalized);
+        // Let the guarded manifest choose the layout unless --records was explicit.
+        const plan = await planBootstrapProject(selected);
         const preview = describeBootstrapPlan(plan);
         const review = { target: selected.target, dryRun: Boolean(selected.dryRun), ...preview.selection, repositories: selected.repositories ?? [], operations: preview.operations, preserved: preview.preserved, exclusion: preview.exclusion, warnings: preview.warnings };
         const reviewText = formatReview(review, preview.recordDirectory, needsRecoveryJournal(plan));
@@ -144,7 +144,7 @@ export async function prepareBootstrapOptions(options, io = {}) {
           position = route.indexOf(field); editing = true; continue;
         }
         if (answer !== true && !/^(?:yes|y)$/i.test(String(answer).trim())) throw invalid('Final review requires an explicit choice.');
-        notify(); io.onPlan?.(plan); return normalized;
+        notify(); io.onPlan?.(plan); return plan.selected;
       }
 
       const choices = setupChoices(lang(), git)[id];
@@ -152,7 +152,7 @@ export async function prepareBootstrapOptions(options, io = {}) {
       if (offerQuick) choices.unshift(item('quick', t('Quick setup', '빠른 설정'),
         git ? t('One project, local Git exclusion', '한 프로젝트 · Git 로컬 제외')
           : t('One project, no Git changes', '한 프로젝트 · Git 변경 없음')));
-      const recommended = { kind: offerQuick ? 'quick' : undefined, exclude: git ? 'local' : 'none', records: 'minimal', agents: 'preserve' }[id];
+      const recommended = { kind: offerQuick ? 'quick' : undefined, exclude: git ? 'local' : 'none', agents: 'preserve' }[id];
       const prepared = choices.map((entry) => ({ ...entry, recommended: entry.value === recommended, current: entry.value === saved[id],
         ...(id === 'kind' && context.workspace && entry.value === 'single' ? { disabled: true, disabledReason: t('This is an existing workspace; bootstrap preserves its registry.', '이미 등록된 작업 공간입니다. bootstrap은 기존 저장소 목록을 보존합니다.') } : {}) }));
       const answer = await ask(question(id, { choices: prepared, defaultValue: offerQuick && (!selected.kind || quick) ? 'quick' : selected[id] ?? defaults()[id],
@@ -166,7 +166,7 @@ export async function prepareBootstrapOptions(options, io = {}) {
       if (!entry || entry.disabled) throw invalid('Invalid ' + id + ' selection.');
       if (id === 'kind') quick = value === 'quick';
       if (quick && id === 'kind') {
-        Object.assign(selected, { kind: 'single', records: 'minimal', agents: 'preserve', exclude: git ? 'local' : 'none' });
+        Object.assign(selected, { kind: 'single', agents: 'preserve', exclude: git ? 'local' : 'none' });
         delete selected.repositories;
         editing = false;
         position = steps().indexOf('review');

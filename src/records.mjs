@@ -7,7 +7,9 @@ import { parseRecordMetadata, classifyRecordPath, readRecordHeader, recordMonth,
 
 export { PLAYBOOK_NAMES } from './workspace.mjs';
 const MARKER = '.ai-agent-playbook-install.json';
-const MAX_FILES = 2000;
+const MAX_ENTRIES = 2000;
+const MAX_UNSUPPORTED_FILES = 10000;
+const MAX_MATCHES = 10000;
 const MAX_FILE_BYTES = 500_000;
 const MAX_SCAN_BYTES = 32_000_000;
 const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.json', '.jsonl', '.yaml', '.yml', '.toml']);
@@ -91,7 +93,7 @@ function pathInScope(relative, directory, filters) {
 }
 async function inventory(playbook, filters = {}) {
   const records = [], warnings = [], excluded = new Set();
-  let visited = 0, limited = false;
+  let visited = 0, unsupportedFiles = 0, limited = false;
   async function walk(dir) {
     if (limited) return;
     await noLinks(dir);
@@ -100,22 +102,34 @@ async function inventory(playbook, filters = {}) {
       const rel = path.relative(playbook.directory, file).replaceAll('\\', '/');
       if (/^archive\/(?:bootstrap-[0-9a-f-]{36}|workspace-[0-9a-f]{16}|migration-(?:layout|entrypoint)-(?:[0-9a-f-]{36}|\d+))\.json$/i.test(rel)) continue;
       if (!pathInScope(rel, entry.isDirectory(), filters)) continue;
-      if (++visited > MAX_FILES) { limited = true; warnings.push(warning('', 'traversal-limit', 'Record traversal limit reached.')); return; }
+      // Only regular files can use the separate budget. Links and directories
+      // still count toward traversal even when their names end in .png.
+      if (entry.isFile() && !TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        if (unsupportedFiles === MAX_UNSUPPORTED_FILES) {
+          limited = true;
+          warnings.push(warning(rel, 'traversal-limit', 'Unsupported file traversal limit reached.'));
+          return;
+        }
+        unsupportedFiles++;
+        continue;
+      }
+      if (visited === MAX_ENTRIES) { limited = true; warnings.push(warning('', 'traversal-limit', 'Record traversal limit reached.')); return; }
+      visited++;
       if (entry.isSymbolicLink()) { warnings.push(warning(rel, 'linked-record', 'Skipped linked record.')); continue; }
       if (entry.isDirectory()) {
         if (SKIP_DIRS.has(entry.name.toLowerCase())) excluded.add(entry.name);
         else await walk(file);
-      } else if (entry.isFile() && TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) && entry.name !== MARKER) records.push(rel);
+      } else if (entry.isFile() && entry.name !== MARKER) records.push(rel);
       if (limited) return;
     }
   }
   if (playbook.exists) await walk(playbook.directory);
-  return { records, warnings, limited, visited: Math.min(visited, MAX_FILES), excluded: [...excluded].sort() };
+  return { records, warnings, limited, visited, unsupportedFiles, excluded: [...excluded].sort() };
 }
 function scanSummary(data, extra = {}) {
-  return { complete: !data.limited && !data.warnings.length, visitedEntries: data.visited,
+  return { complete: !data.limited && !data.warnings.length, visitedEntries: data.visited, unsupportedFiles: data.unsupportedFiles,
     recordCount: data.records.length, excludedDirectories: data.excluded,
-    limits: { entries: MAX_FILES, fileBytes: MAX_FILE_BYTES, textBytes: MAX_SCAN_BYTES }, ...extra };
+    limits: { entries: MAX_ENTRIES, unsupportedFiles: MAX_UNSUPPORTED_FILES, fileBytes: MAX_FILE_BYTES, textBytes: MAX_SCAN_BYTES }, ...extra };
 }
 async function inspectRecords(pb, filters = {}) {
   const data = await inventory(pb, filters), documents = [], hashes = [], warnings = [...data.warnings];
@@ -218,13 +232,13 @@ export async function playbookRead({ target, path: recordPath = 'CURRENT.md', st
 }
 export async function playbookSearch({ target, query, maxResults, maxChars, cursor, view = 'results', recordSource = undefined, path: searchPath = undefined, repo = undefined, month = undefined, kind = undefined, scope = undefined }) {
   if (typeof query !== 'string' || !query.trim() || query.length > 1000) throw new Error('Search requires a non-empty literal query of at most 1000 characters.');
-  if (!['results', 'warnings'].includes(view)) throw new Error('Search view must be results or warnings.');
+  if (!['results', 'files', 'warnings'].includes(view)) throw new Error('Search view must be results, files or warnings.');
   if (scope !== undefined && scope !== 'working') throw new Error('Search scope must be working when supplied.');
   const pb = await locatePlaybook(target, recordSource), filters = await normalizeFilters({ path: searchPath, repo, month, kind, scope }, pb);
   const selection = scope === 'working' ? { scope, roots: ['CURRENT.md', 'knowledge', ...filters.logRoots] } : {};
   const data = await inspectRecords(pb, filters), results = [];
   const needle = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
-  let matchLimit = false;
+  let matchCount = 0, matchLimit = false;
   outer: for (const { relative, text } of data.documents) {
     const meta = parseRecordMetadata(text);
     const detectedKind = meta?.kind ?? classifyRecordPath(relative, filters.logRoots) ?? (/^(?:CURRENT|START_HERE)\.md$/.test(relative) || /^repos\/[^/]+\/CURRENT\.md$/.test(relative) ? 'current' : 'other');
@@ -232,21 +246,30 @@ export async function playbookSearch({ target, query, maxResults, maxChars, curs
     if (month && recordMonth(relative, meta) !== month) continue;
     if (repo && pb.recordSource !== 'repo:' + repo && !meta?.repos?.includes(repo) && !relative.startsWith('repos/' + repo + '/')) continue;
     const lines = text.split(/\r\n|\r|\n/);
+    let summary;
     for (let i = 0; i < lines.length; i++) {
       const match = needle.exec(lines[i])?.index;
       if (match === undefined) continue;
-      if (results.length >= 10000) { matchLimit = true; break outer; }
+      if (matchCount === MAX_MATCHES) { matchLimit = true; break outer; }
+      matchCount++;
+      if (view === 'warnings') continue;
+      if (summary) { summary.matchCount++; continue; }
       const start = textBoundary(lines[i], Math.max(0, match - 160));
       const end = textBoundary(lines[i], Math.min(lines[i].length, start + Math.max(500, query.length + 160)));
-      results.push({ path: relative, line: i + 1, column: match + 1, text: lines[i].slice(start, end), excerptStartColumn: start + 1,
-        excerptTruncated: start > 0 || end < lines[i].length });
+      const result = { path: relative, line: i + 1, column: match + 1, text: lines[i].slice(start, end), excerptStartColumn: start + 1,
+        excerptTruncated: start > 0 || end < lines[i].length };
+      if (view === 'files') summary = { ...result, matchCount: 1 };
+      results.push(summary ?? result);
     }
   }
   if (matchLimit) data.warnings.push(warning('', 'match-limit', 'Search match limit reached; narrow the query.'));
-  const scan = { ...data.scan, complete: data.scan.complete && !matchLimit, matchLimit: 10000 };
-  return pageItems({ items: view === 'results' ? results : data.warnings, key: 'results',
-    metadata: report('aapb.search', { query, view, ...selection, filters: { path: searchPath, repo, month, kind }, ...contextMetadata(pb), matchCount: results.length, scannedFiles: data.documents.length, scan, warnings: warningSummary(data.warnings) }),
-    scope: scopeHash({ snapshot: data.snapshot, kind: 'aapb.search', query, view, filters }), cursor, pageSize: maxResults, maxChars });
+  const scan = { ...data.scan, complete: data.scan.complete && !matchLimit, matchLimit: MAX_MATCHES };
+  return pageItems({ items: view === 'warnings' ? data.warnings : results, key: 'results',
+    metadata: report('aapb.search', { query, view, ...selection, filters: { path: searchPath, repo, month, kind }, ...contextMetadata(pb),
+      matchCount, ...(view === 'files' ? { fileCount: results.length } : {}), scannedFiles: data.documents.length, scan, warnings: warningSummary(data.warnings) }),
+    // A filtered search need not visit workspace.json, but its registry selects the source.
+    scope: scopeHash({ snapshot: data.snapshot, registry: pb.workspace?.hash, kind: 'aapb.search', query, view, filters }),
+    cursor, pageSize: maxResults, maxChars });
 }
 export async function playbookValidate({ target, view = 'issues', pageSize, maxChars, cursor, recordSource = undefined }) {
   if (!['summary', 'issues', 'warnings'].includes(view)) throw new Error('Validation view must be summary, issues or warnings.');

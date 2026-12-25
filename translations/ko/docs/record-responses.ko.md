@@ -2,7 +2,7 @@
 
 [전체 안내서](README.ko.md) · [English](../../../docs/record-responses.md)
 
-**결과가 중간에서 끝났나요?** 명령 끝에 `--json`을 붙이고 두 가지를 확인하세요.
+**결과가 중간에서 끝났나요?** 명령 끝에 `--json`을 붙이세요. 2.1에서 일반 검색의 기본 화면과 같은 파일별 결과를 보려면 `--view files --json`을 붙이세요. 다음 페이지가 있는지, 검사를 끝까지 마쳤는지 확인하세요.
 
 | 표시된 값 | 해야 할 일 |
 | --- | --- |
@@ -29,17 +29,31 @@ aapb records read --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --j
 
 ## 검색 결과 이어 보기
 
+2.1의 CLI 일반 출력은 파일별로 요약합니다. CLI의 JSON 출력과 MCP는 기존처럼 줄 단위로 보여 줍니다. 첫 페이지를 요청할 때 보기 방식을 정하세요.
+
+| 검색 보기 | `results`의 항목 하나 | `maxResults`, `page.returned`, `page.totalItems`의 단위 |
+| --- | --- | --- |
+| `files` | 파일에서 처음 일치한 줄의 위치와 발췌문, 해당 파일에서 일치한 줄 수(`matchCount`) | 일치한 파일 수 |
+| `results` | 일치한 줄 하나의 위치와 발췌문 | 일치한 줄 수 |
+| `warnings` | 경고 하나의 경로, 코드, 설명 | 경고 수 |
+
+최상위 `matchCount`는 전체 페이지에서 일치한 줄 수입니다. 같은 줄에 검색어가 여러 번 나와도 한 줄로 셉니다. 최상위 `fileCount`는 `files`에서만 반환합니다. `scan.complete`가 거짓이면 일부만 집계됐을 수 있습니다.
+
+예를 들어 한 파일에서 24줄, 다른 파일에서 한 줄이 일치했다고 합시다. `files`에는 항목이 두 개 나오고 각 항목의 `matchCount`는 24와 1입니다. 최상위에는 `fileCount: 2`와 `matchCount: 25`가 표시됩니다. 같은 검색을 `results`로 보면 총 25개 항목입니다.
+
+한 페이지에 최대 세 파일씩 보려면 다음과 같이 파일 보기를 지정하세요.
+
 ```sh
-aapb records search --query "CSV" --scope working --max-results 3 --json
+aapb records search --query "CSV" --scope working --view files --max-results 3 --json
 ```
 
 `page.nextCursor`가 있으면 같은 검색 조건으로 다음 페이지를 받습니다.
 
 ```sh
-aapb records search --query "CSV" --scope working --max-results 3 --cursor "<page.nextCursor>" --json
+aapb records search --query "CSV" --scope working --view files --max-results 3 --cursor "<page.nextCursor>" --json
 ```
 
-목록은 `page.returned`와 `page.totalItems`로 이번에 받은 수와 전체 항목 수를 확인하세요. 아래 명령에도 `--cursor`로 다음 페이지를 요청할 수 있습니다.
+일치한 줄을 하나씩 보려면 **커서를 빼고** `--view results`로 다시 시작하세요. 목록은 `page.returned`와 `page.totalItems`로 이번에 받은 수와 전체 항목 수를 확인하세요. 아래 명령에도 `--cursor`로 다음 페이지를 요청할 수 있습니다.
 
 ```sh
 aapb records status --view records --page-size 5 --json
@@ -48,7 +62,7 @@ aapb records status --view records --page-size 5 --json
 | 명령 | 선택할 수 있는 `--view` |
 | --- | --- |
 | `records status` | `summary`(기본값), `records`, `warnings`, `repositories` |
-| `records search` | `results`(기본값), `warnings` |
+| `records search` | `files`(일반 출력 기본값), `results`(JSON과 MCP 기본값), `warnings` |
 | `records validate` | `issues`(기본값), `summary`, `warnings` |
 
 프로젝트와 기록 위치, 보기 방식, 검색어, 범위, 필터를 유지하세요. `worklog list`는 저장소와 주제, 월도 같아야 합니다. 파일이나 워크스페이스 구성이 달라졌다면 처음부터 다시 요청하세요.
@@ -67,7 +81,13 @@ aapb records status --view records --page-size 5 --json
 
 ## MCP에서 같은 요청하기
 
-`aapb_read`에 다음 인자를 보냅니다.
+`aapb_search`에 첫 페이지를 요청하세요. 커서가 반환되면 다음 호출에서 같은 인자에 `"cursor":"<page.nextCursor>"`를 추가하세요.
+
+```json
+{"query":"CSV","scope":"working","view":"files","maxResults":3}
+```
+
+현재 기록을 읽으려면 `aapb_read`에 다음 인자를 보냅니다.
 
 ```json
 {"path":"CURRENT.md","maxChars":700}
@@ -79,7 +99,7 @@ aapb records status --view records --page-size 5 --json
 {"path":"CURRENT.md","cursor":"<nextCursor>","maxChars":2000}
 ```
 
-MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`처럼 쓰고, CLI 옵션은 하이픈으로 구분합니다. 다른 공개 도구는 `aapb_status`, `aapb_search`, `aapb_validate`입니다.
+MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`처럼 쓰고, CLI 옵션은 하이픈으로 구분합니다. 다른 공개 도구로 `aapb_status`와 `aapb_validate`도 있습니다.
 
 ## 원문 보존과 편집 후 커서
 
@@ -96,10 +116,13 @@ MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `rec
 | 목록 페이지 | 기본 20개, 최대 100개 | 항목을 온전히 반환. 검색은 `maxResults` 사용 |
 | MCP 결과 전체 | UTF-8 기준 256 KiB | 텍스트·구조화 표현과 부가 정보 포함, JSON-RPC 봉투 제외 |
 | 파일 하나 | 500,000바이트 | 읽을 수 있는 기록 파일의 크기 |
-| 탐색 | 2,000개 항목 | 파일시스템을 살펴보는 범위 |
+| 기록 탐색 | 2,000개 항목 | 폴더, 링크, 지원하는 확장자의 파일 등 `scan.visitedEntries`로 집계하는 항목 |
+| 그 밖의 일반 파일 | 10,000개 파일 | `scan.unsupportedFiles`로 별도 집계하고 `scan.limits.unsupportedFiles`에 한도 표시 |
 | 기록 검색과 검증 | 요청당 32,000,000바이트 | 검사하는 텍스트 합계 |
 | `worklog list` | 요청당 8,000,000바이트 | 파일 앞부분은 하나당 최대 16,384바이트, 폴더 깊이는 최대 16 |
-| 검색 결과 / 검증 문제 | 각각 10,000개 | 검사 상한에 도달하면 불완전한 검사로 표시 |
+| 일치한 줄 / 검증 문제 | 각각 10,000개 | 한도를 초과한 검사는 불완전으로 표시. 파일별 보기에도 동일하게 적용 |
+
+상태 조회, 검색, 검증에서 지원하는 확장자는 `.md`, `.txt`, `.json`, `.jsonl`, `.yaml`, `.yml`, `.toml`입니다. 예를 들어 PNG 화면 캡처 2,001개가 든 폴더는 기록 탐색에서 폴더 1개로 세고, 이미지 2,001개는 별도로 셉니다. 이미지 내용은 검사하지 않습니다. 화면 캡처, CSV 파일, 압축 파일은 일지 링크나 파일 탐색기에서 확인하세요. 두 탐색 한도 중 하나라도 초과하면 `traversal-limit` 경고가 나오고 `scan.complete`가 `false`가 됩니다.
 
 결과 전체의 상한은 지나치게 큰 응답을 막는 마지막 제한입니다. MCP가 텍스트와 구조화된 결과를 함께 담을 수 있어 본문 크기와 따로 계산합니다. 매번 256 KiB 가까이 출력하라는 뜻은 아닙니다. 목록 항목 하나도 온전히 담을 수 없으면 깨진 JSON 대신 조정 방법을 알 수 있는 오류를 반환합니다. 요청 범위를 좁히거나 해당 크기를 조절하세요.
 

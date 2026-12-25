@@ -19,7 +19,7 @@ npm install -g ai-agent-playbook
 aapb --version
 ```
 
-This guide covers 2.x. See the [quick start](quick-start.md) for a practice project or [upgrades](lifecycle.md) if you still use 1.x. From a source checkout, replace `aapb` with `node bin/aapb.mjs` and specify the project path.
+This guide covers 2.1. If the command prints 2.0.x, see [version history](versions/README.md) before trying GUIDE.md or file summaries. See the [quick start](quick-start.md) for a practice project or [upgrades](lifecycle.md) if you still use 1.x. From a source checkout, replace `aapb` with `node bin/aapb.mjs` and specify the project path.
 
 ## Create project records with bootstrap
 
@@ -31,46 +31,47 @@ aapb bootstrap --interactive --lang en
 
 | Choose | What happens |
 | --- | --- |
-| **Quick setup** | Start a new project with CURRENT.md and two setup files. Keep AGENTS.md unchanged. Exclude the records locally inside Git. |
-| **Customize one project** | Choose the Git rule, writing guides and whether to link AGENTS.md. |
+| **Quick setup** | Start a new project with CURRENT.md, GUIDE.md and two setup files. Keep AGENTS.md unchanged. Exclude the records locally inside Git. |
+| **Customize one project** | Choose the Git rule and whether to link AGENTS.md. |
 | **Shared workspace** | Select existing folders that will share records in a parent directory. See [workspaces](workspaces.md). |
 
 Review the target folder and planned changes before applying. To go back, choose **Change a setting**. To practice without saving, add `--dry-run`.
 
 ### Setup options
 
-For **standard records with agent instructions**, preview the following setup in a single Git project. This is the same choice as **Include two writing guides** and **Add instructions to AGENTS.md** in the guide.
+To **connect agent instructions** in a single Git project, preview the following setup. The wizard offers the same option under **Add instructions to AGENTS.md**.
 
 ```sh
-aapb bootstrap --kind single --records standard --agents link --exclude local --lang en --dry-run
+aapb bootstrap --kind single --agents link --exclude local --lang en --dry-run
 ```
 
-Look for the following files on a new project. `standard` adds the two README files. `--agents link` is a separate choice. It can change a file your team tracks even when the records are private.
+On a new project, look for four core files in the record folder. The extra `--agents link` option can change a file your team tracks even when the records are private. If setup edits an existing file, keep the recovery journal it returns.
 
 ```text
 AGENTS.md
 .ai-agent-playbook/
   CURRENT.md
+  GUIDE.md
   manifest.json
   .ai-agent-playbook-install.json
-  worklogs/README.md
-  knowledge/README.md
 ```
 
 If the preview looks right, apply the same settings. This command writes without another prompt.
 
 ```sh
-aapb bootstrap --kind single --records standard --agents link --exclude local --lang en
+aapb bootstrap --kind single --agents link --exclude local --lang en
 aapb records read
 ```
 
-The [record layout](structured-playbook-layout.md) explains each file. Both layouts let you create worklogs and knowledge documents as you go. Neither installs skills or starts an MCP server.
+Start with CURRENT.md and follow its links. Open GUIDE.md when deciding where to save evidence. Create folders as needed. See the [record layout](structured-playbook-layout.md) for examples. Setup does not install skills or start an MCP server.
+
+If `recordPaths.worklogs` in manifest.json names `GUIDE.md` or a path under it, setup stops before writing. Back up your records and resolve the directory conflict before retrying. This check also covers a worklog directory you have yet to create.
 
 | To change | Use |
 | --- | --- |
 | Number of projects | `--kind single` or `--kind workspace`. Repeat `--repo-path apps/web` with each workspace-relative directory. |
-| Writing guides | `--records minimal` skips the guides. `--records standard` adds missing guides. |
-| Agent instructions | `--agents preserve` leaves AGENTS.md alone. `--agents link` adds a link to CURRENT.md and brief update instructions if missing. |
+| Existing scripts | `--records minimal` is the new-project default and includes GUIDE.md. A saved `standard` setting or explicit `--records standard` also adds missing `worklogs/README.md` and `knowledge/README.md`. The wizard skips this choice. |
+| Agent instructions | `--agents preserve` leaves AGENTS.md alone. `--agents link` adds links to CURRENT.md and GUIDE.md when no records guidance exists. Existing 2.0 links stay unchanged. |
 | Language | `--lang en` or `--lang ko` for the guide and new documents. Existing notes keep their language. |
 | Git rules | Choose one of the four `--exclude` modes below. |
 
@@ -87,7 +88,7 @@ The aliases `--preserve-agents` and `--local-only` mean `--agents preserve` and 
 
 **Outside Git**, use `none`. The menu disables local exclusion there. An explicit `local` still lets you create records but skips the rule with a warning. AAPB does not initialize Git. Inside Git, the rule can cover a nested project even if it has no `.git` of its own.
 
-Running setup again preserves existing notes, membership and user rules. Only unchanged AAPB rules can be moved. Tracked files stay tracked. If the AGENTS.md markers are damaged or point elsewhere, review the warning and correct them manually. Keep any recovery journal.
+Running setup again preserves existing notes, including a custom GUIDE.md, membership and user rules. Only unchanged AAPB rules can be moved. Tracked files stay tracked. If the AGENTS.md markers are damaged or point elsewhere, review the warning and correct them manually. Keep any recovery journal.
 
 ### Keyboard controls
 
@@ -121,11 +122,24 @@ aapb bootstrap --yes --json
 
 ## Read and search records
 
-To investigate an empty CSV export, first search current work. If you need archived evidence too, run the second command. Search treats the query as literal text, ignores case and returns one result per matching line.
+To investigate an empty CSV export, follow the links in CURRENT.md first. If a link is missing or outdated, choose a search based on what you need. Queries are literal and case-insensitive.
 
 ```sh
+aapb records search --query "CSV" --path knowledge
+aapb records search --query "CSV" --scope working --kind worklog
 aapb records search --query "CSV" --scope working
-aapb records search --query "CSV"
+aapb records search --query "CSV" --path archive
+```
+
+- For a decision, search all of `knowledge/`, including older files directly in that folder. Check adoption, later replacements and supporting evidence. Report unresolved conflicts.
+- For history, use the second command to search the selected worklog folder. For an unknown location, try `--scope working` across CURRENT.md, knowledge and worklogs.
+- For plans, notes, reports or older records, use their actual path in place of `archive`. Omit both scope and path to search all eligible text records. For CSV files, images and archives, follow worklog links or check the folder directly.
+
+**Plain text groups matches by file** (`--view files`). Each entry shows the first matching line and a count if more than one line matches. Use `--view results` to see individual lines. JSON and MCP default to `results`. To keep the file view when adding `--json`, specify it explicitly.
+
+```sh
+aapb records search --query "CSV" --scope working --view results
+aapb records search --query "CSV" --scope working --view files --json
 ```
 
 Use a path from the results to read the source. A path starts inside the record folder. For example, use `CURRENT.md` for `.ai-agent-playbook/CURRENT.md`.
@@ -142,7 +156,7 @@ In a workspace, specify `--record-source workspace` for shared records (the defa
 | Command | Meaning |
 | --- | --- |
 | `aapb records read` | Print the current playbook's CURRENT.md with the default content budget |
-| `aapb records read --path decisions/api.md --json` | Read an existing record and include source/continuation metadata |
+| `aapb records read --path knowledge/decisions/api.md --json` | Read an existing record and include source/continuation metadata |
 | `aapb records read --path CURRENT.md --start-line 10 --end-line 30 --json` | Read the inclusive range from line 10 through 30 |
 | `aapb records read --path CURRENT.md --max-chars 2000 --json` | Read at most the requested content amount |
 | `aapb records read --path CURRENT.md --cursor "<cursor>" --json` | Continue with the returned `nextCursor`. Omit line options |
@@ -160,15 +174,15 @@ In a workspace, specify `--record-source workspace` for shared records (the defa
 | `--kind` | Optional search filter | `current`, `knowledge`, `worklog`, or `other` |
 | `--scope working` | Optional, search only | Limit search to the root `CURRENT.md`, `knowledge/` and one worklog directory |
 | `--record-source` | `workspace` | Common records or `repo:<id>` for existing member-local records |
-| `--query` | Required for search | Literal text, up to 1,000 UTF-16 units. One result per matching line. |
+| `--query` | Required for search | Literal text, up to 1,000 UTF-16 units. Repeated matches on one line count once. |
 | `--start-line`, `--end-line` | Optional. Lines start at 1 | Initial inclusive read range |
 | `--max-chars` | 12,000 default, 100,000 maximum | Content size in UTF-16 units, not host tokens |
 | `--page-size` | 20 default, 100 maximum | Status, validation and worklog lists |
-| `--max-results` | 20 default, 100 maximum | Search page items |
+| `--max-results` | 20 default, 100 maximum | Files, matching lines or warnings per search page, depending on the view |
 | `--cursor` | Returned value | Continue without editing the cursor |
 | `--view` | Operation-specific | Choose summary, detailed items, or warnings |
 
-`--scope working` accepts paths only within the [selected roots](record-responses.md). When continuing a result, reuse the source, query and filters with the returned cursor. Restart if the files or scope change. Content limits apply to text and detailed lists. MCP also has a 256 KiB limit on the complete result.
+`--scope working` accepts paths only within the [selected roots](record-responses.md). When continuing a result, reuse the source, query, view and filters with the returned cursor. Restart if the files or scope change. If results seem incomplete, check `scan.complete`, warnings and the next page before widening the search. Content limits apply to text and detailed lists. MCP also has a 256 KiB limit on the complete result.
 
 </details>
 
@@ -187,7 +201,7 @@ aapb worklog list --topic csv-export
 aapb knowledge new --title "CSV header rules" --topic csv-export --lang en
 ```
 
-Both `new` commands **write immediately**. Add `--dry-run --json` to preview the draft content and path. Once you have filled it in, link the evidence from CURRENT.md. See [worklogs and knowledge](durable-records.md) for examples.
+Both `new` commands **write immediately**. Add `--dry-run --json` to preview the draft content and path. The knowledge example creates `knowledge/csv-export.md`. You can also write a decision directly under `knowledge/decisions/` with your editor. Once you have filled it in, link the evidence from CURRENT.md. See [worklogs and knowledge](durable-records.md) for examples.
 
 <details>
 <summary>Dates, topics and repository tags</summary>
@@ -230,7 +244,7 @@ Check whether the scan finished, even if there are zero issues. A large skipped 
 Start in a parent folder with existing `apps/web` and `services/api` directories. This previews a shared setup. Follow the [workspace walkthrough](workspaces.md) to apply it, check registration, add members or remove them without deleting code.
 
 ```sh
-aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --dry-run --json
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --dry-run --json
 ```
 
 ## Migrate and recover

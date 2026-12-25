@@ -36,7 +36,8 @@ test('MCP exposes only four bound read-only tools and tool calls do not change f
   const transport = testTransport([path.join(repoRoot, 'bin/aapb.mjs'), 'mcp', '--project', target]);
   try {
     await bootstrapRecords({ target, repoRoot });
-    await writeFile(path.join(target, '.ai-agent-playbook/CURRENT.md'), '# State\nKeep the contract.\n');
+    await writeFile(path.join(target, '.ai-agent-playbook/CURRENT.md'), '# State\nKeep the contract.\nReview the contract.\n');
+    await writeFile(path.join(target, '.ai-agent-playbook/example.md'), 'Another contract.\n');
     const before = await treeSnapshot(target);
     await client.connect(transport);
     const tools = (await client.listTools()).tools;
@@ -45,6 +46,19 @@ test('MCP exposes only four bound read-only tools and tool calls do not change f
     for (const name of ['aapb_status', 'aapb_validate']) assert.notEqual((await client.callTool({ name, arguments: {} })).isError, true);
     const search = await client.callTool({ name: 'aapb_search', arguments: { query: 'contract' } });
     assert.match(JSON.stringify(search), /CURRENT.md/);
+    assert.equal(search.structuredContent.view, 'results');
+    assert.equal(search.structuredContent.results.length, 3);
+    const grouped = { query: 'contract', view: 'files', maxResults: 1 };
+    const first = (await client.callTool({ name: 'aapb_search', arguments: grouped })).structuredContent;
+    assert.equal(first.fileCount, 2);
+    assert.equal(first.results[0].matchCount, 2);
+    const cursor = first.page.nextCursor;
+    assert.ok(cursor);
+    const more = await client.callTool({ name: 'aapb_search', arguments: { ...grouped, cursor } });
+    assert.equal(more.structuredContent.results[0].path, 'example.md');
+    assert.equal(more.structuredContent.page.nextCursor, null);
+    const invalid = await client.callTool({ name: 'aapb_search', arguments: { query: 'contract', cursor } });
+    assert.equal(invalid.isError, true);
     assert.equal((await client.callTool({ name: 'aapb_read', arguments: { path: '../AGENTS.md' } })).isError, true);
     assert.deepEqual(await treeSnapshot(target), before);
     await writeFile(path.join(target, '.ai-agent-playbook/large.md'), '"\\quoted\\"\n'.repeat(5000));

@@ -60,7 +60,7 @@ for (const lang of ['en', 'ko']) {
     const options = { target, repoRoot, lang, records: 'minimal', agents: 'link' };
     const before = await treeSnapshot(target);
     const preview = await bootstrapRecords({ ...options, dryRun: true });
-    assert.deepEqual(preview.operations.sort(), ['.ai-agent-playbook-install.json', 'manifest.json']);
+    assert.deepEqual(preview.operations.sort(), ['.ai-agent-playbook-install.json', 'GUIDE.md', 'manifest.json']);
     assert.deepEqual(await treeSnapshot(target), before);
 
     await appendFile(path.join(records, 'CURRENT.md'), '\nQ39 · QA 일정 변경 / QA rescheduled\n');
@@ -72,6 +72,7 @@ for (const lang of ['en', 'ko']) {
     const marker = JSON.parse(await readFile(path.join(records, '.ai-agent-playbook-install.json'), 'utf8'));
     assert.deepEqual(Object.keys(marker.files), ['manifest.json']);
     assert.ok(marker.userFiles.includes('CURRENT.md'));
+    assert.ok(marker.userFiles.includes('GUIDE.md'));
     const draft = await createWorklog({ target, title: 'R17', dryRun: true });
     assert.equal(draft.lang, lang);
     assert.equal((await bootstrapRecords(options)).applied, false);

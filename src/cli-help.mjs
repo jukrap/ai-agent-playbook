@@ -16,7 +16,8 @@ const details = {
     'bootstrap --dry-run',
     '  --interactive | --yes   --lang en|ko',
     '  --kind single|workspace   --repo-path <relative-directory> (repeatable)',
-    '  --records minimal|standard   --agents preserve|link',
+    '  --agents preserve|link',
+    '  --records minimal|standard  Compatibility option. standard adds two folder guides.',
     '  --exclude local|shared|global|none   --local-only   --preserve-agents',
     '  --dry-run'
   ],
@@ -26,11 +27,13 @@ const details = {
     '  --path <file>  --start-line <N>  --end-line <N>',
     '  When continuing with --cursor, omit both line options.'],
   'records search': ['Find literal text. Supply --query and quote text with spaces.', 'records search --query "next step" --scope working',
-    '  --query <text>  --scope working  --view results|warnings',
+    '  --query <text>  --scope working  --view files|results|warnings',
+    '  files shows one match per file (terminal default). results shows each line (JSON default).',
+    '  Use --path knowledge for decisions or --path references for source material.',
     '  --path <prefix>  --repo <id>  --month YYYY-MM  --max-results <1-100>',
     '  --kind worklog|knowledge|current|other',
     '  --scope working limits results to CURRENT.md, knowledge and active worklogs.',
-    '  Omit it to include older records. Keep the same filters when paging.'],
+    '  Omit it to include older records. Keep the same view and filters when paging.'],
   'records validate': ['Check JSON, links and managed files. No runtime checks.', 'records validate',
     '  --view issues|summary|warnings', views],
   'worklog new': ['Create an editable worklog. Supply --title. Omit --dry-run to write.',
@@ -109,8 +112,8 @@ ai-agent-playbook and aapb run the same CLI. Check the version with --version.
   if (topic !== 'mcp') lines.push('  --json  Return structured results for scripts.');
   if (topic === 'bootstrap') lines.push('',
     'In a terminal, bootstrap or bootstrap --lang ko opens the setup guide.',
-    'Quick setup and --yes default to minimal records for a new project and',
-    'preserve AGENTS.md. Git exclusion is local in Git and none outside Git.',
+    'New projects start with CURRENT.md and GUIDE.md. Create folders as needed.',
+    'Quick setup and --yes preserve AGENTS.md. Git exclusion is local in Git and none outside Git.',
     'Use --interactive to require the guide. --yes and --json skip questions.');
   lines.push('', 'Use the current directory, a project path or --project <directory>.', '');
   return lines.join('\n');

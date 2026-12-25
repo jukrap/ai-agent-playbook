@@ -82,14 +82,64 @@ test('Git-less minimal defaults preserve policy, user metadata and ownership byt
   assert.equal((await bootstrapProject({ ...f.options, dryRun: true })).writes, false);
   assert.deepEqual(await treeSnapshot(f.root), previewBefore);
   await bootstrapProject(f.options);
-  assert.deepEqual((await readdir(f.pb)).sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'manifest.json']);
+  assert.deepEqual((await readdir(f.pb)).sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'GUIDE.md', 'manifest.json']);
   const marker = await contents(path.join(f.pb, '.ai-agent-playbook-install.json'));
+  assert.deepEqual(JSON.parse(marker).userFiles, ['CURRENT.md', 'GUIDE.md']);
+  assert.deepEqual(Object.keys(JSON.parse(marker).files), ['manifest.json']);
   await writeFile(path.join(f.pb, 'manifest.json'), '{"layoutKind":"custom","mine":42}\n');
   await writeFile(path.join(f.pb, 'CURRENT.md'), '# My current evidence\n');
+  await writeFile(path.join(f.pb, 'GUIDE.md'), '\uFEFF# My folder rules\r\n');
   const before = await treeSnapshot(f.root);
   assert.equal((await bootstrapProject(f.options)).applied, false);
   assert.deepEqual(await treeSnapshot(f.root), before);
   assert.equal(await contents(path.join(f.pb, '.ai-agent-playbook-install.json')), marker);
+});
+
+for (const lang of ['en', 'ko']) test(`2.0 ${lang} setup adds only GUIDE.md and preserves the selected worklog path and policy`, async (t) => {
+  const f = await fixture(t);
+  const { createWorklog } = await import('../src/record-authoring.mjs');
+  await mkdir(f.pb);
+  const manifest = JSON.stringify({ schemaVersion: '2', source: 'ai-agent-playbook', layoutKind: 'minimal', kind: 'single', lang,
+    recordPaths: { worklogs: 'history/custom' } }) + '\n';
+  await writeFile(path.join(f.pb, 'manifest.json'), manifest);
+  await writeFile(path.join(f.pb, '.ai-agent-playbook-install.json'), JSON.stringify({ schemaVersion: 2, source: 'ai-agent-playbook',
+    files: { 'manifest.json': sha256(manifest) }, userFiles: ['CURRENT.md'] }));
+  await writeFile(path.join(f.pb, 'CURRENT.md'), '# Prior work\r\n');
+  await writeFile(path.join(f.target, 'AGENTS.md'), `<!-- aapb:records:start -->\r\n[Read](${pbName}/CURRENT.md)\r\n<!-- aapb:records:end -->\r\n`);
+  const options = { ...f.options, agents: 'link' };
+  const before = await treeSnapshot(f.root);
+  assert.deepEqual((await bootstrapProject({ ...options, dryRun: true })).operations, ['GUIDE.md']);
+  assert.deepEqual(await treeSnapshot(f.root), before);
+  const result = await bootstrapProject(options);
+  assert.deepEqual(result.operations, ['GUIDE.md']);
+  assert.deepEqual(result.warnings, []);
+  const template = lang === 'ko' ? 'translations/ko/templates/project-playbook/GUIDE.ko.md' : 'templates/project-playbook/GUIDE.md';
+  const guide = await readFile(path.join(f.pb, 'GUIDE.md'));
+  assert.deepEqual(guide, await readFile(path.join(repoRoot, template)));
+  assert.match(guide.toString(), /recordPaths\.worklogs/);
+  const after = await treeSnapshot(f.root);
+  for (const [file, hash] of Object.entries(before.files)) assert.equal(after.files[file], hash, file);
+  const draft = await createWorklog({ target: f.target, title: 'Test', dryRun: true });
+  assert.match(draft.path, /^history\/custom\//);
+  assert.equal((await bootstrapProject(options)).writes, false);
+  assert.deepEqual(await treeSnapshot(f.root), after);
+});
+
+test('setup preserves a pre-existing GUIDE.md without claiming ownership and detects edits during review', async (t) => {
+  const f = await fixture(t), file = path.join(f.pb, 'GUIDE.md');
+  await mkdir(f.pb);
+  await writeFile(file, 'Existing instructions\n');
+  const plan = await planBootstrapProject(f.options);
+  assert.ok(plan.preserved.includes('GUIDE.md'));
+  const edited = '\uFEFF# Policy\r\nUnrelated content';
+  await writeFile(file, edited);
+  await assert.rejects(applyBootstrapPlan(plan), { code: 'aapb.bootstrap-concurrent-edit' });
+  await absent(path.join(f.pb, 'CURRENT.md'));
+  const result = await bootstrapProject(f.options);
+  assert.ok(result.preserved.includes('GUIDE.md'));
+  assert.equal(await contents(file), edited);
+  const marker = JSON.parse(await contents(path.join(f.pb, '.ai-agent-playbook-install.json')));
+  assert.deepEqual(Object.keys(marker.files), ['manifest.json']);
 });
 
 test('standard English and Korean guides are useful editable documents; existing guides stay untouched', async (t) => {
@@ -102,6 +152,7 @@ test('standard English and Korean guides are useful editable documents; existing
     const marker = JSON.parse(await contents(path.join(pb, '.ai-agent-playbook-install.json')));
     assert.deepEqual(Object.keys(marker.files), ['manifest.json']);
     assert.ok(marker.userFiles.includes('worklogs/README.md'));
+    assert.ok(marker.userFiles.includes('GUIDE.md'));
     assert.match(await contents(path.join(pb, 'worklogs/README.md')), /YYYY-MM/);
     assert.match(await contents(path.join(pb, 'knowledge/README.md')), /CURRENT.md/);
     assert.match(await contents(path.join(pb, 'CURRENT.md')), lang === 'ko' ? /현재 상태/ : /Current state/);
@@ -197,8 +248,8 @@ test('owned legacy metadata updates retain array ownership and unrelated marker 
   await writeFile(path.join(legacy, 'manifest.json'), original);
   await writeFile(path.join(legacy, '.ai-agent-playbook-install.json'), JSON.stringify(oldMarker));
   await writeFile(path.join(legacy, 'CURRENT.md'), 'Keep this current state\n');
-  const answers = { lang: 'ko', kind: 'single', records: 'standard', agents: 'preserve', exclude: 'none', review: 'yes' };
-  const setup = await runBootstrapSetup(f.options, { interactive: true, ask: ({ id }) => answers[id] });
+  const answers = { lang: 'ko', kind: 'single', agents: 'preserve', exclude: 'none', review: 'yes' };
+  const setup = await runBootstrapSetup({ ...f.options, records: 'standard' }, { interactive: true, ask: ({ id }) => answers[id] });
   assert.ok(setup.warnings.some((message) => /Structured layout preserved.*aapb migrate --json/.test(message)));
   assert.match(await contents(path.join(legacy, 'worklogs/README.md')), /작업 기록/);
   assert.equal(await contents(path.join(legacy, 'CURRENT.md')), 'Keep this current state\n');
@@ -261,6 +312,8 @@ for (const lang of ['en', 'ko']) test(`AGENTS link adds one ${lang} continuity r
   assert.ok(text.startsWith(original + '\r\n\r\n<!-- aapb:records:start -->\r\n'));
   assert.ok(text.endsWith('\r\n<!-- aapb:records:end -->\r\n'));
   assert.equal(text.split(`](${pbName}/CURRENT.md)`).length, 2);
+  assert.equal(text.split(`](${pbName}/GUIDE.md)`).length, 2);
+  assert.match(text, lang === 'ko' ? /저장 위치를 정할 때만/ : /only to choose where to save records/);
   assert.match(text, lang === 'ko' ? /달라졌을 때만.*근거를 먼저.*기존 편집.*질문.*요청 없이/ :
     /Write only when.*evidence first.*other edits.*question.*unless asked/);
   const second = await bootstrapProject(options);
@@ -269,14 +322,30 @@ for (const lang of ['en', 'ko']) test(`AGENTS link adds one ${lang} continuity r
   assert.equal(await contents(file), text);
 });
 
+test('bootstrap never creates GUIDE.md over a future worklog directory', async (t) => {
+  const f = await fixture(t);
+  await mkdir(f.pb);
+  for (const worklogs of ['GUIDE.md', 'guide.md/logs', 'GUIDE.md\\logs']) {
+    await writeFile(path.join(f.pb, 'manifest.json'), JSON.stringify({ recordPaths: { worklogs } }));
+    const before = await treeSnapshot(f.target);
+    for (const dryRun of [true, false]) {
+      await assert.rejects(bootstrapProject({ ...f.options, dryRun }), { code: 'aapb.bootstrap-guide-conflict' });
+      assert.deepEqual(await treeSnapshot(f.target), before);
+    }
+  }
+});
+
 test('AGENTS link preserves manual instructions and warns about ambiguous blocks or stale paths', async (t) => {
   const f = await fixture(t), file = path.join(f.target, 'AGENTS.md');
   const options = { ...f.options, agents: 'link' };
   const start = '<!-- aapb:records:start -->', end = '<!-- aapb:records:end -->';
   const link = `[state](${pbName}/CURRENT.md)`, block = `${start}\n${link}\n${end}`;
+  const guide = `[guide](${pbName}/GUIDE.md)`;
   await bootstrapProject(f.options);
   for (const [text, warn] of [
     [link, false], [`[state](./${pbName}/CURRENT.md#decision)`, false], [block, false],
+    [`${link} ${guide}`, false], [guide, true], [`${block}\n${guide}`, true], [`${link} ${guide} ${guide}`, true],
+    [`${link} [Legacy guide](.ai-playbook/GUIDE.md)`, true],
     [start, true], [end, true], [`${end}\n${link}\n${start}`, true],
     [`${start}\n${end}\n${link}`, true], [`${block}\n${block}`, true], [`${link}\n${link}`, true],
     ['[Legacy state](.ai-playbook/CURRENT.md)', true], ['[Legacy state](ai-playbook/START_HERE.md)', true],
@@ -541,7 +610,7 @@ test('rollback never removes an unwritten file concurrently created with the exp
   await assert.rejects(applyBootstrapPlan(plan, { beforeWrite: async ({ index, path: file }) => {
     if (index === 1) await writeFile(file, plan.operations[index].after);
   } }), /changed after bootstrap preflight/);
-  assert.deepEqual(await readFile(path.join(f.pb, 'manifest.json')), plan.operations[1].after);
+  assert.deepEqual(await readFile(path.join(f.pb, 'GUIDE.md')), plan.operations[1].after);
   await absent(path.join(f.pb, 'CURRENT.md'));
 });
 
@@ -597,6 +666,7 @@ test('successful global backup can be previewed and rolled back without touching
   assert.equal((await recoverBootstrap({ target: f.target, transaction: output.backup, dryRun: true })).writes, false);
   assert.deepEqual(await treeSnapshot(f.root), before);
   assert.equal((await recoverBootstrap({ target: f.target, transaction: output.backup })).applied, true);
+  await absent(path.join(f.pb, 'GUIDE.md'));
   assert.equal(await contents(file), '# Original\n');
   await assert.rejects(recoverBootstrap({ target: f.target, transaction: '../outside.json' }), /journal/);
 });

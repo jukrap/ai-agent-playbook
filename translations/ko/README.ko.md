@@ -18,20 +18,20 @@
   <a href="../../README.md">English</a> · 한국어
 </p>
 
-[빠른 설정](#내-프로젝트에서-시작하기) · [세부 설정](#부트스트랩-세부-설정) · [자주 쓰는 명령어](#자주-쓰는-명령어) · [이전 방법](#1x에서-넘어오기) · [2.0에서 바꾼 이유](docs/versions/2.0.0.ko.md)
+[빠른 설정](#내-프로젝트에서-시작하기) · [세부 설정](#부트스트랩-세부-설정) · [자주 쓰는 명령어](#자주-쓰는-명령어) · [업데이트](docs/lifecycle.ko.md) · [이전 방법](#1x에서-넘어오기)
 
-## 설치
+## 설치와 업데이트
+
+Node.js 18 이상과 npm이 필요합니다. **1.x를 사용 중이라면** 전역 명령이 교체되기 전에 [이전 방법](#1x에서-넘어오기)을 먼저 확인하세요.
 
 ```sh
 npm install -g ai-agent-playbook
 aapb --version
 ```
 
-Node.js 18 이상과 npm이 필요합니다. 위 명령은 AI Agent Playbook(AAPB) 최신 안정판을 설치합니다. `aapb`와 `ai-agent-playbook`은 같은 명령입니다. 설치만으로는 프로젝트 파일이 바뀌지 않습니다. [설치할 버전 고르기](docs/lifecycle.ko.md)
+위 명령은 npm에 배포된 버전을 설치합니다. `aapb`와 `ai-agent-playbook`은 같은 명령입니다. 설치만으로는 프로젝트 파일이 바뀌지 않습니다. [앱에 MCP 연결하기](docs/mcp-permission-model.ko.md)는 선택 사항입니다.
 
-터미널에서 기록 폴더와 작업 일지 초안을 만들고, 이전 결정을 검색하거나 끊어진 링크를 찾을 수 있습니다. [앱에 MCP 연결하기](docs/mcp-permission-model.ko.md)는 선택 사항입니다.
-
-**1.x를 쓰고 계신가요?** 전역 설치를 하면 기존 명령이 새 버전으로 교체될 수 있습니다. [1.x에서 넘어오는 방법](#1x에서-넘어오기)을 먼저 확인하세요.
+**[2.1.0에서 달라진 점](docs/versions/2.1.0.ko.md)** · 저장 위치는 `GUIDE.md`에서 확인하고 터미널에서는 검색 결과를 파일별로 볼 수 있습니다. 기존 2.0 기록은 그대로 쓰세요. [별도 폴더에서 실습하기](docs/demo.ko.md)
 
 ## 내 프로젝트에서 시작하기
 
@@ -49,7 +49,7 @@ aapb bootstrap --lang ko
 
 새 대화에서 “.ai-agent-playbook/CURRENT.md를 읽고 브라우저에서 뭘 더 확인해야 하는지 알려줘”라고 물어보세요. [이 사례의 근거 보기](examples/continuity/README.ko.md) · [10분 실습](docs/quick-start.ko.md)
 
-**Markdown만 쓰고 싶다면** [서식](templates/project-playbook/CURRENT.ko.md)을 위 경로에 저장해 직접 편집하면 됩니다. 설치는 생략해도 됩니다. AAPB는 대화를 자동으로 저장하지 않습니다.
+**Markdown만 쓰고 싶다면** [서식](templates/project-playbook/CURRENT.ko.md)을 위 경로에 저장해 직접 편집하세요. [GUIDE.md](templates/project-playbook/GUIDE.ko.md)는 기록을 어디에 둘지 고민될 때만 열어 보세요. 설치는 생략해도 됩니다. AAPB는 대화를 자동으로 저장하지 않습니다.
 
 ## 부트스트랩 세부 설정
 
@@ -59,16 +59,16 @@ aapb bootstrap --lang ko
 aapb bootstrap --interactive --lang ko
 ```
 
-**새 Git 프로젝트에서 한 번에 설정**하려면 아래 명령으로 먼저 미리 보세요. 작업 일지와 지식 문서 작성 안내를 추가하고, `AGENTS.md`에 기록을 읽는 방법을 적고, 이 컴퓨터의 Git 제외 목록에 기록 폴더를 추가합니다. 이미 추적 중인 파일에는 영향이 없습니다.
+**새 Git 프로젝트에서 한 번에 설정**하려면 아래 명령으로 먼저 미리 보세요. `AGENTS.md`에 기록 링크를 넣고 이 컴퓨터의 Git 제외 목록에 기록 폴더를 추가합니다. 이미 추적 중인 파일에는 영향이 없습니다.
 
 ```sh
-aapb bootstrap --yes --lang ko --kind single --records standard --agents link --exclude local --dry-run
+aapb bootstrap --yes --lang ko --kind single --agents link --exclude local --dry-run
 ```
 
 경로와 변경 내용을 확인한 뒤 적용하세요.
 
 ```sh
-aapb bootstrap --yes --lang ko --kind single --records standard --agents link --exclude local
+aapb bootstrap --yes --lang ko --kind single --agents link --exclude local
 ```
 
 로컬 제외 규칙은 기록 폴더에 적용됩니다. **`AGENTS.md` 변경은 커밋에 들어갈 수 있습니다.** 나만 보는 기록이라면 `--agents preserve`로 바꿔 기존 지침을 그대로 두세요. Git을 쓰지 않는 폴더에서는 `--exclude none`을 사용하세요. [전체 설정 옵션](docs/commands.ko.md#초기화-옵션)
@@ -82,11 +82,14 @@ aapb records status
 aapb records read
 ```
 
-현재 상태와 지식 문서, 작업 일지에서 검색합니다. 보관해 둔 자료까지 찾을 때는 `--scope working`을 빼세요.
+CURRENT.md에 연결된 근거부터 읽으세요. 결정을 찾을 때는 `knowledge/`를, 위치를 모를 때는 CURRENT.md와 지식 문서, 작업 일지를 함께 검색하세요.
 
 ```sh
+aapb records search --query "404" --path knowledge
 aapb records search --query "404" --scope working
 ```
+
+2.1에서는 검색 결과를 파일별로 묶어 보여 줍니다. 일치한 줄을 각각 보려면 `--view results`를 붙이세요. 결과가 부족하면 [경고와 다음 페이지](docs/record-responses.ko.md)를 확인하고 필터를 빼서 범위를 넓히세요.
 
 작업 일지 초안을 만듭니다. 출력된 경로의 파일을 열어 실제로 시험한 내용과 결과를 적으세요.
 

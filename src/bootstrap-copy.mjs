@@ -6,7 +6,7 @@ export function setupChoices(lang, git) {
   return {
     lang: [{ value: 'en', label: 'English' }, { value: 'ko', label: '한국어' }],
     kind: [
-      { value: 'single', label: t('Customize one project', '한 프로젝트 직접 설정'), description: t('Choose Git rules, guides and AGENTS.md', 'Git, 작성 안내, AGENTS.md 선택') },
+      { value: 'single', label: t('Customize one project', '한 프로젝트 직접 설정'), description: t('Choose Git rules and whether to link AGENTS.md', 'Git 제외 규칙과 AGENTS.md 연결 여부 선택') },
       { value: 'workspace', label: t('Shared workspace', '여러 저장소 함께 쓰기'), description: t('Share records in a parent folder', '상위 폴더에 공통 기록 만들기') }
     ],
     exclude: [
@@ -15,10 +15,6 @@ export function setupChoices(lang, git) {
       { value: 'shared', label: t('Share the ignore rule with the team', '팀과 제외 규칙 공유하기'), description: t('Add the rule to .gitignore; commit that file when you want to share it.', '.gitignore에 규칙을 추가합니다. 이 파일을 커밋하면 팀과 공유됩니다.') },
       { value: 'none', label: t('No managed rule', 'AAPB 제외 규칙 없이 사용'), description: t('Remove only unchanged AAPB rules. Records may appear in Git.', '기존 AAPB 규칙만 원본과 같을 때 지웁니다. 기록이 Git에 보일 수 있습니다.') },
       { value: 'global', label: t('Apply across repositories (advanced)', '여러 저장소에 공통 적용하기 (고급)'), description: t('Use the user Git ignore file. All repositories reading that file are affected.', '사용자 Git 제외 파일에 등록합니다. 이 파일을 읽는 모든 저장소에 영향을 줍니다.') }
-    ],
-    records: [
-      { value: 'minimal', label: t('CURRENT.md only', 'CURRENT.md로 시작'), description: t('Create CURRENT.md and two setup files. Add evidence as needed.', 'CURRENT.md와 관리 파일 두 개로 시작합니다. 상세 근거는 필요할 때 추가합니다.') },
-      { value: 'standard', label: t('Include two writing guides', '작업 일지와 지식 문서 작성 안내도 추가'), description: t('Add writing guides; create monthly logs and topic documents when needed.', '작성 안내를 추가합니다. 월별 작업 기록과 주제별 지식 문서는 필요할 때 만듭니다.') }
     ],
     agents: [
       { value: 'preserve', label: t('Leave AGENTS.md alone', 'AGENTS.md 유지'), description: t('Leave AGENTS.md as it is.', 'AGENTS.md를 그대로 둡니다.') },
@@ -57,7 +53,7 @@ export function formatReview(review, directory, keepJournal) {
   const lines = [
     t('Records   ', '기록 위치   ') + directory,
     t('Documents ', '문서 구성   ') + (lang === 'ko' ? '한국어' : 'English') + ' · ' +
-      (records === 'standard' ? t('CURRENT.md + writing guides', 'CURRENT.md와 작성 안내 2개') : 'CURRENT.md'),
+      'CURRENT.md · GUIDE.md' + (records === 'standard' ? t(' · two folder READMEs', ' · 폴더별 README 2개') : ''),
     t('Git       ', 'Git         ') + (!exclusion.git && exclude === 'none' ? t('Outside Git', '저장소 밖 · 변경 없음') : rule.label),
     'AGENTS.md   ' + (agents === 'link' ? t('Add missing guidance', '필요한 경우 안내 추가') : t('Keep unchanged', '변경 없음'))
   ];

@@ -32,7 +32,7 @@ aapb bootstrap --interactive --lang ko
 
 1. **여러 저장소 함께 쓰기**를 선택하고 상위 폴더와 기록 위치를 확인하세요.
 2. **저장소 찾기**를 선택하세요. `apps/web`과 `services/api`에서 각각 Space를 눌러 체크한 뒤 Enter를 누르세요. 체크한 폴더만 등록합니다.
-3. 두 구성원과 Git 제외 규칙, 작성 안내, 에이전트 지침을 검토한 후 적용하세요.
+3. 두 구성원과 Git 제외 규칙, AGENTS.md 지침을 검토한 후 적용하세요. [2.1.0](versions/2.1.0.ko.md)에서는 기록 구성을 묻지 않고 공용 GUIDE.md 한 장을 만듭니다.
 
 폴더가 보이지 않으면 다른 터미널에서 준비한 뒤 `r`로 다시 찾으세요. 자동 탐색은 범위에 제한이 있으며 링크와 정션을 건너뜁니다. 빈 작업 공간으로 먼저 시작하고 나중에 등록해도 됩니다. [키보드 조작](commands.ko.md#키보드-조작)도 참고하세요.
 
@@ -41,13 +41,13 @@ aapb bootstrap --interactive --lang ko
 먼저 변경 내용을 확인하세요. 경로를 직접 쓰면 Git을 사용하지 않는 기존 폴더도 등록할 수 있습니다. 이 예시는 상위 폴더가 Git 저장소 밖에 있다고 가정하며 상위 AGENTS.md에 공통 기록 링크를 추가합니다. 지침을 유지하려면 `link`를 `preserve`로 바꾸세요.
 
 ```sh
-aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang ko --dry-run
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang ko --dry-run
 ```
 
 미리 본 내용이 맞으면 적용하세요. 위 명령에서 바꾼 옵션이 있다면 아래에도 똑같이 반영하세요.
 
 ```sh
-aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --records standard --exclude none --agents link --lang ko
+aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang ko
 ```
 
 ### 등록 결과 확인하기
@@ -72,11 +72,13 @@ aapb records read --record-source workspace
 
 **공통 기록 중 web 관련 결정 찾기**
 
+CURRENT.md에 연결된 근거부터 읽으세요. 찾는 결정이 없으면 공통 지식 문서에서 검색하세요.
+
 ```sh
-aapb records search --query "CSV" --repo web --record-source workspace
+aapb records search --query "CSV" --path knowledge --repo web --record-source workspace
 ```
 
-`--repo web`은 구성원 표시나 `repos/web/` 경로로 결과를 좁힙니다. `repo:web`을 기록 위치로 지정한 경우에도 해당 구성원의 기록을 인식합니다. 예전 기록에 구성원 표시가 없다면 `--repo web`을 빼고 공통 기록 전체를 검색해 보세요.
+`--repo web`은 구성원 표시나 `repos/web/` 경로로 결과를 좁힙니다. `repo:web`을 기록 위치로 지정한 경우에도 해당 구성원의 기록을 인식합니다. 예전 기록에 구성원 표시가 없다면 `--repo web`을 빼세요. `repos/web/` 등 다른 경로까지 검색하려면 `--path knowledge`도 빼세요.
 
 **web 저장소 자체의 기록 열기**
 

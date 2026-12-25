@@ -18,20 +18,20 @@
   English · <a href="translations/ko/README.ko.md">Korean (한국어)</a>
 </p>
 
-[Quick setup](#set-up-a-project) · [Custom setup](#customize-setup) · [Commands](#everyday-commands) · [Migration](#upgrade-from-1x) · [Why 2.0?](docs/versions/2.0.0.md)
+[Quick setup](#set-up-a-project) · [Custom setup](#customize-setup) · [Commands](#everyday-commands) · [Update](docs/lifecycle.md) · [Migration](#upgrade-from-1x)
 
-## Install
+## Install or update
+
+Use Node.js 18+ and npm. **Still using 1.x?** [Check the upgrade steps](#upgrade-from-1x) before replacing your global CLI.
 
 ```sh
 npm install -g ai-agent-playbook
 aapb --version
 ```
 
-AI Agent Playbook (AAPB) requires Node.js 18+ and npm. The command installs the latest stable CLI under two names, `aapb` and `ai-agent-playbook`. It leaves your project files untouched. [Version options](docs/lifecycle.md)
+This installs the published CLI as both `aapb` and `ai-agent-playbook`. Your project files stay untouched. [Connecting an app via MCP](docs/mcp-permission-model.md) is optional.
 
-Use the CLI to set up records, draft worklogs, search decisions and check links. [Connecting an app via MCP](docs/mcp-permission-model.md) is optional.
-
-**On 1.x?** A global install can replace your old CLI. [Check the upgrade steps](#upgrade-from-1x) first.
+**[New in 2.1.0](docs/versions/2.1.0.md)** · Use `GUIDE.md` to choose where to save a record and see one match per file in terminal searches. Existing 2.0 projects need no migration. [Try the release in a separate folder](docs/demo.md).
 
 ## Set up a project
 
@@ -49,7 +49,7 @@ Open `.ai-agent-playbook/CURRENT.md` and replace the prompts with a short note. 
 
 In a new session, ask *“Read .ai-agent-playbook/CURRENT.md. What still needs a browser test?”* [Follow the evidence](examples/continuity/README.md) or [try a ten-minute walkthrough](docs/quick-start.md).
 
-**Prefer plain Markdown?** Save the [template](templates/project-playbook/CURRENT.md) at the same path. You can edit it without installing anything. AAPB does not capture chats automatically.
+**Prefer plain Markdown?** Save the [template](templates/project-playbook/CURRENT.md) at the same path. Open [GUIDE.md](templates/project-playbook/GUIDE.md) only when you need help choosing a location. No installation is required. AAPB does not capture chats automatically.
 
 ## Customize setup
 
@@ -59,16 +59,16 @@ For a guided setup in English, run this in a terminal and choose **Customize one
 aapb bootstrap --interactive --lang en
 ```
 
-For a **new Git project**, the following preset includes writing guides for worklogs and knowledge, adds a record link to `AGENTS.md` and keeps untracked records out of Git locally. Preview it first.
+For a **new Git project**, preview adding a record link to `AGENTS.md` and excluding untracked records locally.
 
 ```sh
-aapb bootstrap --yes --lang en --kind single --records standard --agents link --exclude local --dry-run
+aapb bootstrap --yes --lang en --kind single --agents link --exclude local --dry-run
 ```
 
 Apply after reviewing the paths.
 
 ```sh
-aapb bootstrap --yes --lang en --kind single --records standard --agents link --exclude local
+aapb bootstrap --yes --lang en --kind single --agents link --exclude local
 ```
 
 The local rule ignores untracked records. It won't untrack files already in Git. **`AGENTS.md` can still be committed.** If teammates won't have the records, use `--agents preserve`. Outside Git, use `--exclude none`. [All setup options](docs/commands.md#setup-options)
@@ -82,11 +82,14 @@ aapb records status
 aapb records read
 ```
 
-Search the current note, knowledge and worklogs. Omit `--scope working` to include older material.
+Follow the links in CURRENT.md first. For a decision, search `knowledge/`. If you don't know where to look, search CURRENT.md, knowledge and worklogs together.
 
 ```sh
+aapb records search --query "404" --path knowledge
 aapb records search --query "404" --scope working
 ```
+
+In 2.1, text output groups matches by file. Add `--view results` for individual lines. Check [warnings and remaining pages](docs/record-responses.md) before dropping the filter to widen the search.
 
 Create an editable worklog. Open the file shown in the output and record what you actually tested.
 

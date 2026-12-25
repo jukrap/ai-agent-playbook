@@ -23,26 +23,28 @@ aapb worklog new --title "CSV export check" --topic csv-export --date 2026-09-01
 Open the returned `path` inside the records folder. Replace the prompts with the exact request, what you observed and what remains untested. AAPB creates a draft. It cannot infer test results from the chat.
 
 - Add `--dry-run` to preview a draft. A preview doesn't reserve a filename. Use the path returned when `writes` is true.
-- New logs normally go under `worklogs/YYYY-MM/`. A configured path or an existing `workflows/worklogs/` takes precedence. Each log gets a unique name so parallel writers can save separate evidence.
+- New logs go in a `YYYY-MM/` subfolder. AAPB uses `recordPaths.worklogs` in `manifest.json` first. If unset, it uses an existing `workflows/worklogs/`, otherwise `worklogs/`. An unsafe setting stops creation. Each log gets a unique name so parallel writers can save separate evidence.
 - `--date` sets the filing date. The `createdAt` field records when you created the file. Without `--lang` the template uses the manifest language, falling back to English.
 
 ## Save a rule you expect to reuse
 
-Check for an existing topic before creating another.
+Follow the relevant links from CURRENT.md first. If a link is missing or stale, check the entire knowledge folder before creating another topic.
 
 ```sh
-aapb records search --query "CSV" --kind knowledge
+aapb records search --query "CSV" --path knowledge
 ```
 
-If `knowledge/csv-export.md` doesn't exist, create it.
+A retired decision in `knowledge/decisions/` may point to an adopted rule in `knowledge/csv-export.md`. Check status, replacement links, dated evidence and the code. Neither the folder name nor the newest timestamp establishes which rule applies.
+
+If no rule covers this topic, create a draft.
 
 ```sh
 aapb knowledge new --title "CSV export rules" --topic csv-export --lang en --json
 ```
 
-The filename comes from `--topic` or, if omitted, the title. Creation and preview both stop at an existing file. Edit that file to update the rule.
+`knowledge new` writes directly under `knowledge/`. The filename comes from `--topic` or, if omitted, the title. Creation and preview both stop at an existing file. Edit that file to update the rule.
 
-Record who or what the rule applies to, its source, when it was confirmed and any behavior that still disagrees with it. Link to the worklog. Preserve the `aapb-record` comment at the top so topic and repository filters keep working. Older notes can stay as they are.
+Record who or what the rule applies to, its source, when it was confirmed and any behavior that still disagrees with it. Link to the worklog. When a proposal is adopted, mark its status and link any decision it replaces. Mark the old decision as retired and link back to the new one. Preserve the `aapb-record` comment at the top so topic and repository filters keep working. Older notes can stay as they are.
 
 ## Update the handoff last
 
@@ -61,12 +63,20 @@ aapb records search --query "CSV" --kind worklog --month 2026-09
 
 The first command checks worklog headers. The second searches the body. If an old log has no topic, try the text search. Search also accepts `current`, `knowledge` and `other` for `--kind`.
 
+Text output shows the first matching line per file and a count for multiple matches (`--view files`). In this example, `CSV` can match the topic `csv-export` in the opening comment before the title. To see the other lines, narrow the path and start a new search with `--view results`. JSON and MCP searches default to `results`.
+
+```sh
+aapb records search --query "CSV" --path knowledge/csv-export.md --view results
+```
+
 | If you need… | Use |
 | --- | --- |
+| Current work when the location is unclear | `--scope working` for CURRENT.md, knowledge and the active worklogs |
+| A plan, source or report | `--path plans`, `--path references` or `--path artifacts/reports`. Use the actual path for custom folders. |
 | Files related to a registered member | `--repo web` to tag a new record or filter the current source |
 | The member's own records | `--record-source repo:web` to select that [record location](workspaces.md) |
 | More results | [Continue the page](record-responses.md) with the same source, query and filters |
 
 The month filter uses the date at the start of the filename, then the nearest `YYYY-MM` folder, then `createdAt`. A file named `2026-08-31-review.md` counts as August even if it was written in September. Keep folders and dates consistent because other months can be skipped before the file is opened.
 
-Worklog listing can inspect several historical log directories. A [working search](record-responses.md) uses one. Check the reported scope and warnings before concluding that a record is missing.
+Worklog listing can inspect several historical log directories. A [working search](record-responses.md) uses one. If results are sparse, check filters, `scan.complete`, warnings and remaining pages. Start a broader search without `--scope working` or `--path` if needed.

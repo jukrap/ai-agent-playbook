@@ -8,7 +8,8 @@
 | --- | --- |
 | 어느 폴더에서든 `aapb` 실행하기 | 아래 전역 설치 |
 | 기존 1.x를 유지하면서 2.x 써 보기 | [별도 폴더에 설치](demo.ko.md) |
-| 기존 프로젝트 이어서 작업하기 | [기록을 바꾸기 전에 확인할 점](migration.ko.md) |
+| 2.0 프로젝트 이어서 작업하기 | [기존 기록 유지와 GUIDE.md 추가](#기존-20-프로젝트-이어-쓰기) |
+| 옛 기록 이전하기 | [기록을 바꾸기 전에 확인할 점](migration.ko.md) |
 | 앱에서 네 가지 도구로 기록 읽기 | [MCP 별도 연결](mcp-permission-model.ko.md) |
 
 ## 전역 설치와 업데이트
@@ -21,7 +22,14 @@ aapb --version
 ai-agent-playbook --version
 ```
 
-두 명령에서 같은 2.x 버전이 나와야 합니다. 이 명령은 npm의 `latest` 버전을 설치합니다. 2.x 범위 안에서만 업데이트하려면 `ai-agent-playbook@2`, 정확히 이번 버전만 설치하려면 `ai-agent-playbook@2.0.0`을 쓰세요.
+두 명령에서 같은 버전이 나와야 합니다. 위 명령은 npm의 `latest` 버전을 설치합니다. 2.x 범위 안에서만 업데이트하려면 아래 명령을 쓰세요. 2.0.0으로 고정하려면 `@2`를 `@2.0.0`으로 바꾸세요.
+
+```sh
+npm install -g ai-agent-playbook@2
+aapb --version
+```
+
+전역 명령을 교체하지 않고 [2.1.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0)을 시험하려면 [별도 폴더에서 실습](demo.ko.md)하세요.
 
 ### 지금 어느 파일이 실행되나요?
 
@@ -51,9 +59,28 @@ npm prefix -g
 aapb bootstrap --interactive
 ```
 
-**빠른 설정**을 고르면 CURRENT.md와 관리 파일 두 개를 만듭니다. AGENTS.md는 그대로 둡니다. Git 저장소 안에서는 이 컴퓨터의 제외 목록에 기록 폴더를 추가하고, 저장소 밖에서는 이 단계를 건너뜁니다.
+**빠른 설정**을 고르면 CURRENT.md와 관리 파일 두 개가 생깁니다. 2.1에서는 GUIDE.md도 만듭니다. AGENTS.md는 그대로 둡니다. Git 저장소 안에서는 이 컴퓨터의 제외 목록에 기록 폴더를 추가하고, 저장소 밖에서는 이 단계를 건너뜁니다.
 
-작성 안내와 AGENTS.md 링크도 추가하려면 **한 프로젝트 직접 설정**을 고르세요. 적용 전에 변경할 파일을 확인하고, 적용 후에는 `aapb records read`로 첫 문서를 읽어 보세요. [첫 10분 실습](quick-start.ko.md)에서 기록을 남기고 이어서 작업하는 과정을 따라 할 수 있습니다.
+Git 제외 규칙이나 AGENTS.md 연결 여부를 고르려면 **한 프로젝트 직접 설정**을 선택하세요. 적용 전에 변경할 파일을 확인하고, 적용 후에는 `aapb records read`로 첫 문서를 읽어 보세요. [첫 10분 실습](quick-start.ko.md)에서 기록을 남기고 이어서 작업하는 과정을 따라 할 수 있습니다.
+
+## 기존 2.0 프로젝트 이어 쓰기
+
+CLI를 업데이트해도 기존 기록은 그대로 남아 바로 검색할 수 있습니다. 2.1에서는 일반 텍스트 검색의 기본값이 `--view files`입니다. 스크립트에서 줄별 결과를 읽는다면 `--view results`를 붙이세요. JSON과 MCP의 기본값은 계속 `results`입니다.
+
+**GUIDE.md가 필요하다면** 프로젝트나 공용 작업 공간의 최상위 폴더에서 2.1 CLI로 변경 내용을 미리 보세요. [실습 폴더](demo.ko.md)에서는 실습용 명령에 대상 프로젝트 경로를 넣으세요.
+
+```sh
+aapb --version
+aapb records status --json
+aapb bootstrap --dry-run --json
+```
+
+대상 경로와 변경할 파일(`operations`), 보존할 파일(`preserved`), 경고(`warnings`)를 확인하세요. 기존 CURRENT.md와 GUIDE.md는 그대로 둡니다. 2.1에서는 설정 화면에서 기록 구성을 묻지 않습니다. 기존 설정이 `standard`이거나 `--records standard`를 지정하면 작업 일지와 지식 문서 폴더의 README도 없는 것만 추가합니다. 검토한 대로 적용하려면 아래 명령을 따로 실행하세요.
+
+```sh
+aapb bootstrap --json
+aapb records validate --json
+```
 
 ## 1.x에서 넘어오기
 

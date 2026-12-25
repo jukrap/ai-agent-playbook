@@ -8,7 +8,7 @@ In this exercise you'll save three lines in `.ai-agent-playbook/CURRENT.md`, the
 
 - **Already have records?** Read your existing CURRENT.md and [check whether anything needs migrating](migration.md).
 - **Prefer a text editor?** Save the [template](../templates/project-playbook/CURRENT.md) at the path above in an empty practice folder. Skip to step 3. You can do the reading exercise without installing anything.
-- **Keeping a 1.x CLI?** [Try 2.0 in a separate folder](demo.md). A global install may replace 1.x.
+- **Keeping your current CLI?** [Try 2.1.0 in a separate folder](demo.md). A global install may replace 1.x.
 
 ## 1. Install the command once
 
@@ -37,16 +37,17 @@ Choose **English → Quick setup**. Check the folder and proposed files, then ch
 - To rehearse, use `aapb bootstrap --interactive --dry-run` and choose **Finish preview**. Run again without `--dry-run` to apply.
 - Use **Change a setting** at review to adjust one choice. If someone edits the files during setup, inspect their changes before trying again.
 
-You should now see three files. Your editor may hide names starting with a dot.
+Quick setup in 2.1 creates these four files. In 2.0 you'll see the same list without GUIDE.md. Your editor may hide names starting with a dot.
 
 ```text
 .ai-agent-playbook/
   CURRENT.md
+  GUIDE.md
   manifest.json
   .ai-agent-playbook-install.json
 ```
 
-Edit **CURRENT.md**. AAPB manages the two JSON files. Quick setup leaves AGENTS.md unchanged.
+Edit **CURRENT.md**. Open **GUIDE.md** only if you need help choosing where to save evidence. Create folders as you need them. AAPB manages the two JSON files and leaves AGENTS.md unchanged in quick setup.
 
 ## 3. Leave the next test in writing
 
@@ -71,7 +72,7 @@ aapb records search --query "CSV" --scope working
 aapb records validate
 ```
 
-The first command should print your note. The search should find CURRENT.md. Validation checks the records and links. The browser test is still open.
+The first command should print your note. Search should find CURRENT.md. In 2.1, text search shows one item per file. Add `--view results` for matching lines. Validation checks the records and links. The browser test is still open.
 
 Give a new assistant access to the folder, or paste the note, and ask the following question.
 
@@ -84,7 +85,7 @@ A useful answer mentions the **12 API rows** and the **browser response versus t
 | Situation | Choose |
 | --- | --- |
 | One repository, even with a frontend and backend | **Quick setup** |
-| Add writing guides, choose a Git rule or link AGENTS.md | **Customize one project** |
+| Choose a Git rule or link AGENTS.md | **Customize one project** |
 | Separate repositories sharing one set of records | **Shared workspace** in their [parent folder](workspaces.md) |
 
 In a Git repository, quick setup adds a local exclusion. Outside Git it skips that step. An ignore rule can affect linked worktrees and won't untrack files already committed. Check visibility before writing private details. If setup changes an existing file, keep the [recovery backup](commands.md) under `archive/` private.

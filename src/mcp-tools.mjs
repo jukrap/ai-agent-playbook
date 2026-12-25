@@ -12,8 +12,8 @@ export function registerPlaybookMcpTools(server, { target }) {
     ['aapb_status', 'Summarize project records. Select records or warnings view for paged details; repeat the view with cursor.', {
       ...list, ...source, view: z.enum(['summary', 'records', 'warnings', 'repositories']).optional()
     }, playbookStatus],
-    ['aapb_search', 'Search literal record text with source locations and continuation. Repeat the query, view, scope and filters with each cursor. Restart if sources change.', {
-      ...budget, ...source, query: z.string().min(1).max(1000), maxResults: z.number().int().min(1).max(100).optional(), view: z.enum(['results', 'warnings']).optional(),
+    ['aapb_search', 'Search literal record text. Use view files for a first match and line count per file, results (default) for individual lines. Repeat the query, view, scope and filters with each cursor. Restart if sources change.', {
+      ...budget, ...source, query: z.string().min(1).max(1000), maxResults: z.number().int().min(1).max(100).optional(), view: z.enum(['results', 'files', 'warnings']).optional(),
       scope: z.enum(['working']).describe('Limit search to CURRENT.md, knowledge and worklogs. Omit for the usual search.').optional(),
       path: z.string().min(1).max(1024).describe('Record file or directory prefix to inspect before reading text.').optional(),
       repo: z.string().max(64).optional(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(), kind: z.enum(['worklog', 'knowledge', 'current', 'other']).optional()

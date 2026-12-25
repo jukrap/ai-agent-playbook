@@ -227,6 +227,12 @@ test('plain records output keeps scan warnings, issue details, scope and exact c
   assert.match((await records('status', '--view', 'records')).out, /big\.md/);
   assert.equal((await records('read')).out, content);
   const query = ['search', '--scope', 'working', '--query', 'needle', '--max-results', '1'];
+  const preview = await records(...query);
+  assert.match(preview.out, /2 matching lines in 1 file\b/);
+  assert.match(preview.out, /--view results/);
+  assert.doesNotMatch(preview.out, /Needle two|--cursor/);
+  assert.equal((await records(...query, '--json')).value.view, 'results');
+  query.push('--view', 'results');
   const first = await records(...query);
   assert.match(first.out, /2 matching lines.*scope working/);
   assert.match(first.out, /CURRENT\.md:1:1  Needle one/);
@@ -245,6 +251,28 @@ test('plain records output keeps scan warnings, issue details, scope and exact c
   assert.match(invalid.out, /Incomplete scan/);
   assert.match((await records('validate', '--view', 'warnings')).out, /big\.md/);
   assert.deepEqual(await treeSnapshot(root), before);
+});
+
+test('file previews surface later documents, retain line counts and support pagination', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  await mkdir(path.join(pb, 'knowledge'), { recursive: true });
+  await writeFile(path.join(pb, 'knowledge/earlier.md'), 'XY discarded\n'.repeat(24));
+  await writeFile(path.join(pb, 'knowledge/policy.md'), 'XY accepted\n');
+  const args = ['records', 'search', '--query', 'XY', '--path', 'knowledge'];
+  const preview = await cli(args, root);
+  assert.match(preview.out, /25 matching lines in 2 files/);
+  const single = await cli([...args.slice(0, -1), 'knowledge/policy.md'], root);
+  assert.match(single.out, /1 matching line in 1 file · 1 file searched/);
+  assert.match(preview.out, /earlier\.md:1:1  XY discarded  \[24 matching lines\]/);
+  assert.match(preview.out, /policy\.md:1:1  XY accepted/);
+  assert.equal((await cli([...args, '--json'], root)).value.results.length, 20);
+  const page = await cli([...args, '--max-results', '1'], root);
+  const cursor = page.out.match(/--cursor (\S+)/)[1];
+  const next = await cli([...args, '--view', 'files', '--cursor', cursor, '--json'], root);
+  assert.equal(next.value.fileCount, 2);
+  assert.equal(next.value.results[0].path, 'knowledge/policy.md');
+  assert.equal(next.value.page.nextCursor, null);
+  assert.equal((await cli([...args, '--cursor', cursor, '--json'], root)).value.code, 'aapb.cursor-invalid');
 });
 
 test('plain setup, draft and workspace output distinguishes preview, applied and unchanged results', async (t) => {

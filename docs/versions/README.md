@@ -2,7 +2,7 @@
 
 [Changelog](../../CHANGELOG.md) · [All guides](../README.md) · [Korean](../../translations/ko/docs/versions/README.ko.md)
 
-**New to AAPB?** Start with the [quick start](../quick-start.md) or [try 2.0 in a separate folder](../demo.md). Read [why 2.0 focuses on records](2.0.0.md) for the design decisions behind the release.
+**New to AAPB?** Start with the [quick start](../quick-start.md) or [try a separate installation](../demo.md). See [what changed in 2.1.0](2.1.0.md). See [2.0.0](2.0.0.md) for the earlier setup and search behavior.
 
 ## Which version are you coming from?
 
@@ -16,6 +16,7 @@ An app can launch its own copy of AAPB. If you use MCP, check the executable and
 
 | Version | Open this guide if you need to… |
 | --- | --- |
+| [2.1.0](2.1.0.md) | Preview GUIDE.md, check the new file summaries or keep line-by-line search. |
 | [2.0.0](2.0.0.md) | Start a project, update a script or decide whether your records need migration. |
 | [1.3.0](1.3.0.md) | Switch from the `light` profile or keep using previously installed skills. |
 | [1.2.0–1.2.2](1.2.x.md) | Choose between shared workspace records and a repository’s own notes. |

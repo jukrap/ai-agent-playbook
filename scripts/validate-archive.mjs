@@ -44,7 +44,8 @@ export async function validateArchive(root, checkDocs) {
     assert.deepEqual(unexpected, [], 'Unexpected package files: ' + unexpected.join(', '));
     for (const required of ['bin/aapb.mjs', 'README.md', 'translations/ko/README.ko.md',
       'examples/continuity/CURRENT.md', 'translations/ko/examples/continuity/CURRENT.ko.md',
-      'templates/project-playbook/CURRENT.md', 'translations/ko/templates/project-playbook/CURRENT.ko.md']) {
+      'templates/project-playbook/CURRENT.md', 'translations/ko/templates/project-playbook/CURRENT.ko.md',
+      'templates/project-playbook/GUIDE.md', 'translations/ko/templates/project-playbook/GUIDE.ko.md']) {
       assert.ok(files.includes(required), 'Package missing ' + required);
     }
 
@@ -66,11 +67,17 @@ export async function validateArchive(root, checkDocs) {
       await mkdir(project);
       const cli = path.join(unpacked, manifest.bin[alias]);
       const invoke = async (...args) => JSON.parse((await exec(process.execPath, [cli, ...args, '--json'], run)).stdout);
-      const options = ['bootstrap', project, '--lang', lang, '--records', 'minimal', '--agents', 'link', '--exclude', 'none'];
+      const options = ['bootstrap', project, '--lang', lang, '--agents', 'link', '--exclude', 'none'];
       assert.equal((await invoke(...options, '--dry-run')).writes, false);
       assert.equal((await invoke(...options)).applied, true);
       const current = await invoke('records', 'read', project);
       assert.match(current.content, lang === 'ko' ? /현재 상태/ : /Current state/);
+      assert.match(current.content, /GUIDE\.md/);
+      const guide = await invoke('records', 'read', project, '--path', 'GUIDE.md');
+      assert.match(guide.content, /artifacts\/screenshots/);
+      assert.match(guide.content, /cache\/tools/);
+      const grouped = await invoke('records', 'search', project, '--query', 'cache/tools', '--view', 'files');
+      assert.equal(grouped.results[0]?.path, 'GUIDE.md');
       const search = await invoke('records', 'search', project, '--query', lang === 'ko' ? '현재 상태' : 'Current state', '--scope', 'working');
       assert.equal(search.results[0]?.path, 'CURRENT.md');
       const migration = await invoke('migrate', project, '--dry-run');

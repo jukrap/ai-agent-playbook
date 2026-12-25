@@ -63,17 +63,18 @@ test('status defaults to summary and pages stable record names without duplicate
   const target = await fixture(t);
   for (let i = 0; i < 7; i++) await writeFile(path.join(target, `.ai-agent-playbook/note-${i}.md`), 'record');
   const summary = await playbookStatus({ target });
-  assert.equal(summary.recordCount, 9);
+  assert.equal(summary.recordCount, 10);
   assert.equal(summary.items, undefined);
   const all = [];
   let cursor;
   do {
     const page = await playbookStatus({ target, view: 'records', pageSize: 2, cursor });
-    assert.equal(page.page.totalItems, 9);
+    assert.equal(page.page.totalItems, 10);
     all.push(...page.items); cursor = page.page.nextCursor ?? undefined;
   } while (cursor);
-  assert.equal(all.length, 9);
-  assert.equal(new Set(all).size, 9);
+  assert.equal(all.length, 10);
+  assert.equal(new Set(all).size, 10);
+  assert.ok(all.includes('GUIDE.md'));
   const page = await playbookStatus({ target, view: 'records', pageSize: 1 });
   await writeFile(path.join(target, '.ai-agent-playbook/new.md'), 'new');
   await assert.rejects(playbookStatus({ target, view: 'records', cursor: page.page.nextCursor }), /Cursor/);
@@ -92,6 +93,67 @@ test('search keeps late-line match context and rejects changed-query or changed-
   await assert.rejects(playbookSearch({ target, query: 'needle', maxChars: 1 }), /complete item/);
   await writeFile(path.join(target, '.ai-agent-playbook/search.md'), 'needle changed');
   await assert.rejects(playbookSearch({ target, query: 'needle', cursor: first.page.nextCursor }), /Cursor/);
+});
+
+test('file pages retain the first matching line and count matching lines independently of pagination', async (t) => {
+  const target = await fixture(t);
+  const query = '[group]';
+  const firstPath = path.join(target, '.ai-agent-playbook/first.md');
+  await writeFile(firstPath, 'heading\r\n' + '😀'.repeat(300) + '[GROUP] [group]\r\n' + '[group]\n'.repeat(24));
+  await writeFile(path.join(target, '.ai-agent-playbook/second.md'), 'last [group]\n');
+  const lines = await playbookSearch({ target, query });
+  assert.equal(lines.view, 'results');
+  assert.equal(lines.matchCount, 26);
+  assert.equal(lines.fileCount, undefined);
+  assert.equal(lines.page.totalItems, 26);
+  assert.equal(lines.results.length, 20);
+  assert.equal(lines.results[0].matchCount, undefined);
+
+  const options = { target, query, view: 'files' };
+  const files = await playbookSearch(options);
+  assert.equal(files.view, 'files');
+  assert.equal(files.fileCount, 2);
+  assert.equal(files.matchCount, 26);
+  assert.equal(files.results[0].excerptTruncated, true);
+  assert.deepEqual(files.results[0], { ...lines.results[0], matchCount: 25 });
+  assert.equal(files.results[1].path, 'second.md');
+  assert.equal(files.results[1].matchCount, 1);
+  assert.equal(files.truncated, false);
+  const first = await playbookSearch({ ...options, maxResults: 1 });
+  const cursor = first.page.nextCursor;
+  assert.ok(cursor);
+  assert.equal(first.page.totalItems, 2);
+  assert.equal(first.truncated, true);
+  const last = await playbookSearch({ ...options, cursor });
+  assert.deepEqual([...first.results, ...last.results], files.results);
+  assert.equal(last.page.nextCursor, null);
+  assert.equal(last.fileCount, 2);
+  assert.equal(last.matchCount, 26);
+  const maxChars = JSON.stringify(first.results).length;
+  assert.deepEqual(await playbookSearch({ ...options, maxChars }), first);
+  await assert.rejects(playbookSearch({ ...options, maxChars: maxChars - 1 }), { code: 'aapb.page-budget-too-small' });
+  const mismatch = { code: 'aapb.cursor-invalid' };
+  await assert.rejects(playbookSearch({ target, query, cursor }), mismatch);
+  await assert.rejects(playbookSearch({ ...options, cursor: lines.page.nextCursor }), mismatch);
+  await assert.rejects(playbookSearch({ ...options, cursor, view: 'warnings' }), mismatch);
+  await writeFile(firstPath, '[group] changed');
+  await assert.rejects(playbookSearch({ ...options, cursor }), mismatch);
+});
+
+test('search views share the matching line limit and report partial counts', async (t) => {
+  const target = await fixture(t), query = 'match-probe';
+  await writeFile(path.join(target, '.ai-agent-playbook/many.md'), (query + '\n').repeat(10001));
+  for (const view of ['results', 'files', 'warnings']) {
+    const page = await playbookSearch({ target, query, view });
+    assert.equal(page.matchCount, 10000);
+    assert.equal(page.scan.complete, false);
+    assert.equal(page.warnings.sample[0].code, 'match-limit');
+    if (view === 'files') {
+      assert.equal(page.fileCount, 1);
+      assert.equal(page.results[0].matchCount, 10000);
+    }
+    if (view === 'warnings') assert.deepEqual(page.results, page.warnings.sample);
+  }
 });
 
 test('every validation page retains global failures and scan completeness', async (t) => {

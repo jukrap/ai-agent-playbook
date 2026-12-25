@@ -80,6 +80,16 @@ Ask your app to call `aapb_read` and quote the first line. **Compare it with the
 
 Replace `CSV` with text you know appears in CURRENT.md. Unknown fields are rejected. Validation reports `runtimeVerified: false` because it does not run your application. Check the issue count, warnings and scan completeness together.
 
+### Choose how to search
+
+`aapb_search` defaults to one item per matching line (`"view":"results"`), just like CLI JSON. On a 2.1 server, use the following request for the same file summaries as the plain-text CLI.
+
+```json
+{"query":"CSV","scope":"working","view":"files","maxResults":3}
+```
+
+Each item in `results` shows the first matching line and the file's `matchCount`. Across pages, `fileCount` counts matching files and `matchCount` counts matching lines. If `page.nextCursor` has a value, pass it as `cursor` on the same request for up to three more files. Start without a cursor when changing views. If `files` is missing from the server's schema, check the version in the tools folder.
+
 ## Workspace requests
 
 In a [workspace](workspaces.md), `recordSource` selects the records to read. `repo` filters matches within those records. These examples assume a registered member named `web`.
@@ -100,6 +110,7 @@ This filter cannot hide private files, narrow validation or decide which of two 
 
 - Supply paths relative to the selected record folder. For `.ai-agent-playbook/CURRENT.md`, pass `{"path":"CURRENT.md"}` or simply `{}`. Copy other paths from status or search.
 - Reads stay inside the startup project or registered workspace source. Absolute paths, links, junctions and unsuitable text can produce an error or a warning about skipped files.
+- `"view":"files"` groups text matches. It cannot list attachments or read images, CSV files or archives. Follow links in the worklog to inspect those files with an authorized app.
 - Content defaults to 12,000 UTF-16 units. Long results include a cursor for the next page. Repeat the same source and filters. The complete MCP result has a separate 256 KiB UTF-8 limit including text, structured content and metadata, excluding the JSON-RPC envelope. See [response limits](record-responses.md).
 
 ## Writing and troubleshooting
@@ -111,4 +122,5 @@ Edit records with an authorized editor or [CLI](commands.md). The four tools can
 | Missing SDK or Zod | Check that argument 1 points to the tools folder, then check the Node version the app uses. |
 | Missing or unrelated records | Check the project directory, membership and record source with the same executable. |
 | Unknown argument or stale tool list | Restart the connection and check the schema in a new session. |
-| Partial results | Continue with the cursor. Restart the query if files changed. |
+| More pages | Continue with the same view and filters. Restart the query if files changed. |
+| `scan.complete` is false | Check `warnings` or request `"view":"warnings"` without a cursor. If a traversal limit was exceeded, narrow the search with `path` or `scope`. Pagination alone cannot recover skipped records. |

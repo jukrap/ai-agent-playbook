@@ -23,7 +23,7 @@ test('bootstrap creates one editable entrypoint, preserves policy, and is idempo
   assert.deepEqual(await treeSnapshot(target), before);
   await bootstrapRecords({ target, repoRoot });
   const pb = path.join(target, '.ai-agent-playbook');
-  assert.deepEqual((await readdir(pb)).sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'manifest.json']);
+  assert.deepEqual((await readdir(pb)).sort(), ['.ai-agent-playbook-install.json', 'CURRENT.md', 'GUIDE.md', 'manifest.json']);
   await writeFile(path.join(pb, 'CURRENT.md'), '# Current\n\nUser content.\n');
   const current = await treeSnapshot(target);
   assert.equal((await bootstrapRecords({ target, repoRoot })).applied, false);
@@ -111,6 +111,47 @@ test('month search and worklog list agree on metadata dates while pruning other 
   assert.equal(searched.scan.complete, true);
   assert.deepEqual(await treeSnapshot(target), before);
 });
+test('screenshots use a separate bounded traversal budget while their links and adjacent records remain visible', async (t) => {
+  const target = await fixture(t), pb = path.join(target, '.ai-agent-playbook');
+  const captures = path.join(pb, 'artifacts/screenshots');
+  await mkdir(captures, { recursive: true });
+  await mkdir(path.join(pb, 'knowledge'));
+  await writeFile(path.join(pb, 'CURRENT.md'), '[evidence](artifacts/screenshots/0.png)\n');
+  await writeFile(path.join(captures, 'summary.md'), 'capture-probe\n');
+  await writeFile(path.join(pb, 'knowledge/rule.md'), 'capture-probe\n');
+  const options = { target, query: 'capture-probe' };
+  const baseline = await playbookSearch(options);
+  async function addScreenshots(start, end) {
+    for (let i = start; i < end; i += 100) {
+      await Promise.all(Array.from({ length: Math.min(100, end - i) }, (_, j) => writeFile(path.join(captures, (i + j) + '.png'), '')));
+    }
+  }
+  await addScreenshots(0, 2001);
+  const full = await playbookSearch(options);
+  assert.deepEqual(full.results.map(item => item.path), ['artifacts/screenshots/summary.md', 'knowledge/rule.md']);
+  assert.equal(full.scan.complete, true);
+  assert.equal(full.scan.unsupportedFiles, 2001);
+  assert.equal(full.scan.visitedEntries, baseline.scan.visitedEntries);
+  const validation = await playbookValidate({ target });
+  assert.equal(validation.ok, true);
+  assert.equal(validation.complete, true);
+  assert.equal(validation.scan.unsupportedFiles, 2001);
+  const focused = await playbookSearch({ ...options, path: 'artifacts/screenshots', view: 'files' });
+  assert.deepEqual(focused.results, [{ ...full.results[0], matchCount: 1 }]);
+  await assert.rejects(playbookRead({ target, path: 'artifacts/screenshots/0.png' }), /Only text/);
+
+  assert.equal(full.scan.limits.unsupportedFiles, 10000);
+  await addScreenshots(2001, 10001);
+  const partial = await playbookValidate({ target, view: 'warnings' });
+  assert.equal(partial.ok, false);
+  assert.equal(partial.complete, false);
+  assert.equal(partial.scan.unsupportedFiles, 10000);
+  assert.equal(partial.issues[0].code, 'traversal-limit');
+  const direct = await playbookSearch({ ...options, path: 'artifacts/screenshots/summary.md' });
+  assert.equal(direct.scan.complete, true);
+  assert.deepEqual(direct.results, [full.results[0]]);
+});
+
 test('linked record directories cannot disclose data outside the bound project', async (t) => {
   const target = await fixture(t), outside = await fixture(t);
   await bootstrapRecords({ target, repoRoot });

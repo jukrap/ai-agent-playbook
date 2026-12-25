@@ -1,5 +1,7 @@
 # Current state
 
+Open `GUIDE.md` only when you need help choosing where to save a record.
+
 ## Goal and scope
 
 Name the outcome, the affected component and any constraint that changes the work.

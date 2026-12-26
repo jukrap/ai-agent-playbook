@@ -73,7 +73,7 @@ In a workspace, specify `--record-source workspace` for shared records (the defa
 | `--repo` | Optional search filter | Match a registered member by file tag, `repos/<id>/` path or selected member source. |
 | `--month` | Optional search filter | `YYYY-MM`. Add `--kind worklog` to restrict results to worklogs. |
 | `--kind` | Optional search filter | `current`, `knowledge`, `worklog`, or `other` |
-| `--scope working` | Optional, search only | Limit search to the root `CURRENT.md`, `knowledge/` and one worklog directory |
+| `--scope working` | Optional for search and validation | Limit the scan to the root `CURRENT.md`, `knowledge/` and one worklog directory |
 | `--record-source` | `workspace` | Common records or `repo:<id>` for existing member-local records |
 | `--query` | Required for search | Literal text, up to 1,000 UTF-16 units. Repeated matches on one line count once. |
 | `--start-line`, `--end-line` | Optional, 1–1,000,000 | Inclusive line range for the first read |
@@ -83,7 +83,7 @@ In a workspace, specify `--record-source workspace` for shared records (the defa
 | `--cursor` | Returned value | Continue without editing the cursor |
 | `--view` | Operation-specific | Choose summary, detailed items, or warnings |
 
-`--scope working` accepts paths only within the [selected roots](record-responses.md). When continuing a result, reuse the source, query, view and filters with the returned cursor. Restart if the files or scope change. If results seem incomplete, check `scan.complete`, warnings and the next page before widening the search. See [response fields and limits](record-responses.md), including the separate 256 KiB MCP result limit.
+With working search scope, `--path` accepts paths only within the [selected roots](record-responses.md). When continuing a result, reuse the source, query, scope, view and filters with the returned cursor. Restart if the files, scope or view change. If results seem incomplete, check `scan.complete`, warnings and the next page before widening the search. See [response fields and limits](record-responses.md), including the separate 256 KiB MCP result limit.
 
 </details>
 
@@ -123,6 +123,10 @@ aapb records validate --view warnings --json
 
 `records status` identifies the record folder, entrypoint and inventory. `records validate` checks links, JSON and managed files. Check `scan.complete` alongside the issue count. Even a zero-issue scan can be incomplete if AAPB skipped an oversized file. Compare any `managed-modified` file with the expected content before replacing it. `runtimeVerified: false` indicates a record check, with application behavior and historical claims outside its scope.
 
+In [AAPB 2.4.0](versions/2.4.0.md), add `--scope working` to validate `CURRENT.md`, `knowledge/` and the selected worklog folder, including managed files within those roots. Omit it to check the full record source. Use `--view other-issues` to page through issues excluding `managed-modified`. Totals, warnings, completeness and exit status still describe the selected scope. Start without a cursor when changing scope or view. See [validation response fields](record-responses.md#validation-scope-and-issue-pages).
+
+If a managed file exceeds the text limit, try `aapb records validate --hash-large --json`. Check `scan.largeManaged` for counts of matches, changes and skipped comparisons. A match still leaves text validation incomplete.
+
 <details>
 <summary>List records, members, issues and warnings</summary>
 
@@ -136,6 +140,8 @@ aapb records validate --view warnings --json
 | `aapb records validate --json` | Check record JSON, links, and managed integrity and return the first issue page |
 | `aapb records validate --view summary --json` | Return validation totals without a detailed issue page |
 | `aapb records validate --view issues --page-size 5 --json` | Show up to five complete issues |
+| `aapb records validate --scope working --view other-issues --json` | Inspect active-record issues and leave `managed-modified` out of the issue list |
+| `aapb records validate --hash-large --json` | Check `scan.largeManaged` for oversized managed file comparisons |
 | `aapb records validate --view warnings --json` | Inspect skipped/unreadable scope and other warnings |
 | `aapb records validate --view issues --cursor "<cursor>" --json` | Continue issues while preserving overall failure and totals |
 

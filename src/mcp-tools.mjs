@@ -8,7 +8,7 @@ const list = { ...budget, pageSize: z.number().int().min(1).max(100).optional() 
 const source = { recordSource: z.string().max(70).describe('workspace (default) or repo:<registered-id>').optional() };
 
 function shortenScan(result) {
-  if (!result.scan?.complete) return result;
+  if (!result.scan?.complete || result.scan.largeManaged) return result;
   const { complete, unsupportedFiles, excludedDirectories, filteredFiles } = result.scan;
   return { ...result, scan: { complete, unsupportedFiles, excludedDirectories, ...(filteredFiles ? { filteredFiles } : {}) } };
 }
@@ -28,8 +28,10 @@ export function registerPlaybookMcpTools(server, { target }) {
     ['aapb_read', 'Read exact text (default CURRENT.md). Continue with the same path and cursor instead of line numbers. Restart if changed.', {
       ...budget, ...source, path: z.string().min(1).max(1024).describe('Relative to the playbook folder, e.g. knowledge/decision.md.').optional(), startLine: z.number().int().min(1).max(1000000).optional(), endLine: z.number().int().min(1).max(1000000).optional()
     }, playbookRead],
-    ['aapb_validate', 'Check JSON, links and ownership. Inspect issues, warnings and scan completeness. No runtime tests.', {
-      ...list, ...source, view: z.enum(['summary', 'issues', 'warnings']).optional()
+    ['aapb_validate', 'Check JSON, links and ownership. Inspect scan completeness. other-issues hides managed edits on the page only. No runtime tests.', {
+      hashLarge: z.boolean().describe('Hash oversized managed files only (1 MB each, 4 MB total). Text checks stay incomplete.').optional(),
+      ...list, ...source, view: z.enum(['summary', 'issues', 'other-issues', 'warnings']).optional(),
+      scope: z.enum(['working']).describe('Only CURRENT.md, knowledge and worklogs.').optional()
     }, playbookValidate]
   ];
   for (const [name, description, inputSchema, handler] of definitions) {

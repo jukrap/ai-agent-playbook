@@ -94,6 +94,32 @@ export async function readBytes(file, maxBytes = 1_000_000) {
     return buffer.subarray(0, size);
   } finally { await handle.close(); }
 }
+// Compare an oversized managed target without decoding it or buffering the file.
+// The caller has reserved exactly before.size bytes, including on failure.
+export async function hashManagedFile(file, before) {
+  const changed = () => new Error('Managed file changed during inspection.');
+  function verify(st) {
+    if (!st.isFile() || st.nlink !== 1 || st.dev !== before.dev || st.ino !== before.ino ||
+        st.size !== before.size || st.mtimeMs !== before.mtimeMs || st.ctimeMs !== before.ctimeMs) throw changed();
+  }
+  if (before.nlink !== 1) throw new Error('Refusing a multiply linked managed file.');
+  await noLinks(file);
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    verify(await handle.stat());
+    const hash = createHash('sha256'), buffer = Buffer.alloc(65536);
+    for (let position = 0; position < before.size;) {
+      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, before.size - position), position);
+      if (!bytesRead) throw changed();
+      hash.update(buffer.subarray(0, bytesRead));
+      position += bytesRead;
+    }
+    verify(await handle.stat());
+    await noLinks(file);
+    verify(await lstat(file));
+    return hash.digest('hex');
+  } finally { await handle.close(); }
+}
 export async function readText(file, maxBytes = 1_000_000) {
   const bytes = await readBytes(file, maxBytes);
   if (bytes.includes(0)) throw new Error('Binary files are not text records.');

@@ -1,6 +1,6 @@
 # Current state
 
-Replace these prompts with a short note. Use `GUIDE.md` to choose where to save longer records.
+Replace these prompts with a short note. Keep the next step visible. When a result changes, save the details in a work log and update the old statement here. See `GUIDE.md` for record locations.
 
 ## Goal and scope
 

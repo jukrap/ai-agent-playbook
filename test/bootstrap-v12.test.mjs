@@ -117,6 +117,7 @@ for (const lang of ['en', 'ko']) test(`2.0 ${lang} setup adds only GUIDE.md and 
   const guide = await readFile(path.join(f.pb, 'GUIDE.md'));
   assert.deepEqual(guide, await readFile(path.join(repoRoot, template)));
   assert.match(guide.toString(), /recordPaths\.worklogs/);
+  assert.match(guide.toString(), lang === 'ko' ? /예전 위치를 가리키는 링크/ : /links pointing to the old one/);
   const after = await treeSnapshot(f.root);
   for (const [file, hash] of Object.entries(before.files)) assert.equal(after.files[file], hash, file);
   const draft = await createWorklog({ target: f.target, title: 'Test', dryRun: true });
@@ -316,6 +317,7 @@ for (const lang of ['en', 'ko']) test(`AGENTS link adds one ${lang} continuity r
   assert.match(text, lang === 'ko' ? /저장 위치를 정할 때만/ : /only to choose where to save records/);
   assert.match(text, lang === 'ko' ? /달라졌을 때만.*근거를 먼저.*기존 편집.*질문.*요청 없이/ :
     /Write only when.*evidence first.*other edits.*question.*unless asked/);
+  assert.match(text, lang === 'ko' ? /작업 경위는 일지에/ : /history in a work log/);
   const second = await bootstrapProject(options);
   assert.equal(second.applied, false);
   assert.deepEqual(second.warnings, []);

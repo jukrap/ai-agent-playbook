@@ -19,6 +19,12 @@ For work logs, use the valid `recordPaths.worklogs` path in `manifest.json` if s
 
 Look across `knowledge/` for past decisions. Mark each as proposed, accepted or retired. Link replacements and dated evidence. If records disagree, check the code and report unresolved differences. A recent date or directory name alone can't establish approval.
 
+## When the current note gets long
+
+Keep the next action, constraints and open questions easy to find in `CURRENT.md`. Save the history in a dated work log and link to it from the note. If two checks disagree, say what each one tested and what still needs confirmation.
+
+If you need a snapshot, keep the original intact. Relative links resolve from the file's location. Before moving a note, try the move on a copy. Check links from the new location and links pointing to the old one. Reopen the note and follow the links you need to resume work.
+
 ## Outputs, archives and temporary files
 
 | Directory | Contents |

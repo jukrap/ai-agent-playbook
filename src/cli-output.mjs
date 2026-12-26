@@ -52,14 +52,22 @@ function records(result, lines) {
       }
       break;
     case 'aapb.validate':
+      if (result.scope) lines.push('Scope ' + result.scope + ' · ' + result.roots.join(', '));
       lines.push('Record validation ' + (!result.scan.complete ? 'incomplete' : result.ok ? 'passed' : 'failed') +
         ' · ' + result.issueCount + (result.issueCount === 1 ? ' issue' : ' issues'));
       if (result.reviewPending) lines.push(reviewReminder);
       if (result.reviewMarkerInvalid) lines.push(invalidMarker);
+      if (result.scan.largeManaged) {
+        const { matched, modified, skipped } = result.scan.largeManaged;
+        lines.push(`Large managed files (hash only): ${matched} matched, ${modified} modified, ${skipped} skipped.`);
+      }
       if (result.issueCounts['managed-modified']) {
         const edited = result.issueCounts['managed-modified'];
         lines.push('Managed files with edits: ' + edited + ' · Other issues: ' + (result.issueCount - edited));
+        if (result.formatOnlyCount) lines.push('Managed edits limited to line endings or a UTF-8 BOM: ' + result.formatOnlyCount);
         lines.push('Keep local edits. Compare paths and issue codes with the previous check.');
+        if (result.view === 'other-issues') lines.push('Managed edits are hidden on this page and still count toward the result.');
+        else if (edited < result.issueCount) lines.push('Use --view other-issues without a cursor to set managed edits aside.');
       }
       for (const issue of result.issues ?? []) lines.push(problem(issue));
       if (result.issueCount && result.view !== 'issues') lines.push('Show issues with --view issues.');

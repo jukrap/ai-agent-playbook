@@ -73,7 +73,7 @@ aapb records read --path CURRENT.md --start-line 1 --end-line 10
 | `--repo` | 선택적 검색 필터 | 파일에 표시된 구성원, `repos/<id>/` 경로 또는 선택한 구성원의 기존 기록에 일치하는 결과만 표시 |
 | `--month` | 검색 필터 | `YYYY-MM` 형식. 작업 일지만 찾으려면 `--kind worklog`도 지정합니다. |
 | `--kind` | 선택적 검색 필터 | `current`, `knowledge`, `worklog`, `other` |
-| `--scope working` | 검색할 때만 선택 | 기록 루트의 `CURRENT.md`와 `knowledge/`, 작업 일지 폴더 한 곳으로 범위 제한 |
+| `--scope working` | 검색과 검증에서 선택 | 기록 루트의 `CURRENT.md`와 `knowledge/`, 작업 일지 폴더 한 곳으로 범위 제한 |
 | `--record-source` | `workspace` | 공통 기록 또는 `repo:<id>`로 구성원의 기존 로컬 기록 선택 |
 | `--query` | 검색에 필수 | UTF-16 기준 1,000단위 이내의 일반 문자열. 같은 줄에서 여러 번 일치해도 한 줄로 셉니다. |
 | `--start-line`, `--end-line` | 선택 사항, 1~1,000,000 | 첫 요청에서 읽을 줄 범위. 시작 줄과 끝 줄을 모두 포함 |
@@ -83,7 +83,7 @@ aapb records read --path CURRENT.md --start-line 1 --end-line 10
 | `--cursor` | 결과에서 받은 값 | 값을 고치지 않고 다음 부분 요청 |
 | `--view` | 작업별 기본값이 다름 | 요약, 상세 항목, 경고 중 선택 |
 
-`--scope working`을 쓰면 [검색 대상 폴더](record-responses.ko.md) 안의 경로만 허용됩니다. 다음 페이지를 요청할 때는 반환된 커서와 함께 같은 기록 위치, 검색어, 보기 방식, 조건을 지정합니다. 파일이나 범위가 바뀌면 처음부터 다시 검색합니다. 결과가 부족하면 `scan.complete`, 경고, 다음 페이지를 확인한 뒤 필요에 따라 검색 범위를 넓힙니다. MCP 결과 전체에 적용되는 별도 256 KiB 한도는 [응답 형식과 한도](record-responses.ko.md)에서 확인할 수 있습니다.
+검색에 `--scope working`을 쓰면 `--path`에는 [검색 대상 경로](record-responses.ko.md) 안의 경로만 지정할 수 있습니다. 다음 페이지를 요청할 때는 반환된 커서와 함께 같은 기록 위치, 검색어, 범위, 보기 방식, 조건을 지정합니다. 파일, 범위 또는 보기 방식이 바뀌면 처음부터 다시 요청합니다. 결과가 부족하면 `scan.complete`, 경고, 다음 페이지를 확인한 뒤 필요에 따라 검색 범위를 넓힙니다. MCP 결과 전체에 적용되는 별도 256 KiB 한도는 [응답 형식과 한도](record-responses.ko.md)에서 확인할 수 있습니다.
 
 </details>
 
@@ -123,6 +123,10 @@ aapb records validate --view warnings --json
 
 `records status`는 기록 폴더, 시작 문서, 기록 목록 정보를 보여 줍니다. `records validate`는 링크, JSON, 관리 파일을 검사합니다. 문제 수와 `scan.complete`를 함께 확인합니다. 문제가 0건이어도 한도를 넘는 파일을 건너뛰었다면 검사가 불완전할 수 있습니다. `managed-modified`가 표시된 파일은 교체하기 전에 저장된 내용과 비교합니다. `runtimeVerified: false`는 기록만 검사했음을 뜻합니다. 앱의 동작과 과거 기록의 사실 여부는 검사 범위 밖입니다.
 
+[2.4.0](versions/2.4.0.ko.md)에서 `--scope working`을 지정하면 `CURRENT.md`, `knowledge/`, 선택된 작업 일지 폴더와 그 범위 안에 있는 관리 파일을 검사합니다. 옵션을 생략하면 선택한 기록 출처 전체를 검사합니다. `--view other-issues`는 `managed-modified`를 뺀 문제 목록을 보여 줍니다. 총수, 경고, 완료 여부, 종료 상태는 선택한 범위를 기준으로 합니다. 범위나 보기를 바꾸면 커서를 빼고 첫 페이지부터 요청합니다. [검증 응답 필드](record-responses.ko.md#검증-범위와-문제-목록)를 참고하세요.
+
+설치 목록에 있는 파일이 너무 커서 검사를 마치지 못했다면 `aapb records validate --hash-large --json`으로 다시 확인하세요. `scan.largeManaged`에서 설치 당시와 일치한 파일, 달라진 파일, 비교할 수 없었던 파일의 수를 확인할 수 있습니다. 해시가 일치해도 본문 검사는 여전히 불완전합니다.
+
 <details>
 <summary>기록·구성원·문제·경고 목록 보기</summary>
 
@@ -136,6 +140,8 @@ aapb records validate --view warnings --json
 | `aapb records validate --json` | 기록 JSON·링크·관리 파일을 검사하고 첫 문제 페이지 반환 |
 | `aapb records validate --view summary --json` | 상세 문제 페이지 없이 검증 총수 확인 |
 | `aapb records validate --view issues --page-size 5 --json` | 문제 항목 최대 다섯 개씩 조회 |
+| `aapb records validate --scope working --view other-issues --json` | 작업 범위를 검사하고 `managed-modified`를 제외한 문제 목록 확인 |
+| `aapb records validate --hash-large --json` | 대형 관리 파일의 해시 비교 결과를 `scan.largeManaged`에서 확인 |
 | `aapb records validate --view warnings --json` | 건너뛰거나 읽지 못한 범위 등의 경고 확인 |
 | `aapb records validate --view issues --cursor "<cursor>" --json` | 전체 실패 상태와 총수를 유지하며 문제 이어 보기 |
 

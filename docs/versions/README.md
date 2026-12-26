@@ -8,6 +8,8 @@ Use the [quick start](../quick-start.md) to set up a project, or try the CLI in 
 
 ## Check the installed version
 
+See the [benchmarks](../benchmarks.md) for package sizes, handoff tests, search results and model usage. Before migrating records, check the [rollback tests between 2.2.0 and 2.3.0](../benchmarks.md#migration-checks).
+
 Run this in the terminal you use for the project.
 
 ```sh

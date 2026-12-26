@@ -18,7 +18,7 @@
   <a href="../../README.md">English</a> · 한국어
 </p>
 
-[설치](#설치) · [빠른 시작](docs/quick-start.ko.md) · [사용 예시](examples/continuity/README.ko.md) · [CLI](docs/commands.ko.md) · [MCP](docs/mcp-permission-model.ko.md) · [전체 문서](docs/README.ko.md)
+[설치](#설치) · [빠른 시작](docs/quick-start.ko.md) · [사용 예시](examples/continuity/README.ko.md) · [CLI](docs/commands.ko.md) · [MCP](docs/mcp-permission-model.ko.md) · [벤치마크](docs/benchmarks.ko.md) · [전체 문서](docs/README.ko.md)
 
 AI Agent Playbook(AAPB)은 AI와 진행한 작업을 Markdown 파일로 기록하고 관리하는 도구입니다. 새 대화를 시작하거나 다른 AI 에이전트로 전환할 때 프로젝트에 남긴 기록을 읽고 이전 작업을 이어갈 수 있습니다.
 
@@ -71,6 +71,8 @@ aapb bootstrap --interactive --lang ko
 
 > `.ai-agent-playbook/GUIDE.md`에서 작업 일지를 어디에 쓰는지 확인하고, 이번에 변경한 내용과 테스트 결과를 일지에 남겨 줘. `.ai-agent-playbook/CURRENT.md`에 일지를 연결하고 남은 작업을 정리해 줘.
 
+매번 기록을 요청하지 않으려면 에이전트가 읽는 [프로젝트 지침](templates/agents/README.ko.md)에 갱신 시점을 적어 두세요. 예를 들어 “중요한 변경을 마치면 검증 결과와 남은 일을 `CURRENT.md`에 남겨 줘. 질문에만 답할 때는 파일을 바꾸지 마.”라고 정할 수 있습니다. 이 지침을 읽고 파일을 수정할 수 있는 에이전트가 필요합니다.
+
 ### 3. 새 대화에서 작업 재개
 
 같은 프로젝트에서 새 대화를 열고 이전 기록을 확인하세요.
@@ -121,6 +123,8 @@ MCP 연결은 선택 사항입니다. 서버는 읽기 전용 도구 네 개를 
 [MCP 연결 방법](docs/mcp-permission-model.ko.md)
 
 ## 벤치마크
+
+**2.3.0의 기록 이전과 복구** · 2.2.0에서 이전한 기록을 2.3.0으로 복구하고 반대 방향도 시험했습니다. 12가지 조합 모두 원래 파일과 바이트 단위로 일치했습니다. [검증 범위와 기존 기록 사본에서 확인한 충돌](docs/benchmarks.ko.md#migration-checks)
 
 | 측정 항목 | 이전 버전 | 이후 버전 |
 | --- | ---: | ---: |

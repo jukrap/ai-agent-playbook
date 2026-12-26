@@ -18,7 +18,7 @@
   English · <a href="translations/ko/README.ko.md">Korean (한국어)</a>
 </p>
 
-[Install](#installation) · [Quick start](docs/quick-start.md) · [Examples](examples/continuity/README.md) · [CLI](docs/commands.md) · [MCP](docs/mcp-permission-model.md) · [Documentation](docs/README.md)
+[Install](#installation) · [Quick start](docs/quick-start.md) · [Examples](examples/continuity/README.md) · [CLI](docs/commands.md) · [MCP](docs/mcp-permission-model.md) · [Benchmarks](docs/benchmarks.md) · [Documentation](docs/README.md)
 
 AI Agent Playbook (AAPB) helps you document changes, design decisions and test results in Markdown. When you switch agents or start a new chat, the next agent can pick up the work from the files in your project.
 
@@ -71,6 +71,8 @@ If you've just finished a task, you can start with a work log instead.
 
 > Use `.ai-agent-playbook/GUIDE.md` to find where work logs go. Write up our changes and test results. Link to the log from `.ai-agent-playbook/CURRENT.md` and list what's left to do.
 
+To avoid repeating the request, add a rule to your agent’s [project instructions](templates/agents/README.md). For example, “After a significant change, record what you verified and what remains in `CURRENT.md`. Leave files alone when answering a question.” The agent needs permission to edit the files.
+
 ### 3. Resume in a new chat
 
 Open the same project and point your agent to the note.
@@ -120,6 +122,8 @@ The optional MCP server provides four read-only tools. Your agent needs separate
 [Connect an MCP client](docs/mcp-permission-model.md)
 
 ## Benchmarks
+
+**Migration in 2.3.0** · We migrated records with 2.2.0 and rolled them back with 2.3.0, then tested the reverse. All 12 combinations restored the original files byte for byte. [What we tested and when migration stopped](docs/benchmarks.md#migration-checks)
 
 | Measurement | Earlier version | Later version |
 | --- | ---: | ---: |

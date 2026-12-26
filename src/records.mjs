@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { reviewState } from './migration.mjs';
-import { safePath, statOrNull, noLinks, readOptionalJson, readBytes, sha256, relativePath, recordErrorMessage, recordFileError } from './fs-safety.mjs';
+import { safePath, statOrNull, noLinks, readOptionalJson, readBytes, hashManagedFile, sha256, relativePath, recordErrorMessage, recordFileError } from './fs-safety.mjs';
 import { DEFAULT_CONTENT_CHARS, MAX_CONTENT_CHARS, fitsResponse, integerLimit, pagingError, scopeHash, cursorAt, readCursor, pageItems, textBoundary } from './record-paging.mjs';
 import { resolveRecordContext } from './workspace.mjs';
 import { parseRecordMetadata, classifyRecordPath, readRecordHeader, recordMonth, worklogDirectory } from './record-authoring.mjs';
@@ -14,6 +14,8 @@ const MAX_UNSUPPORTED_FILES = 10000;
 const MAX_MATCHES = 10000;
 const MAX_FILE_BYTES = 500_000;
 const MAX_SCAN_BYTES = 32_000_000;
+const MAX_HASH_FILE_BYTES = 1_000_000;
+const MAX_HASH_BYTES = 4_000_000;
 const TEXT_EXTENSIONS = new Set(['.md', '.txt', '.json', '.jsonl', '.yaml', '.yml', '.toml']);
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.venv', 'cache', 'tmp', 'objects']);
 const RESERVED_WORKING_ROOTS = new Set(['archive', 'runtime', 'notes', 'references', 'legacy', 'repos', 'current.md', 'start_here.md']);
@@ -23,14 +25,14 @@ export async function locatePlaybook(target, recordSource = undefined) {
   return resolveRecordContext({ target, recordSource });
 }
 function report(kind, extra = {}) { return { schemaVersion: '2', kind, ok: true, writes: false, ...extra }; }
-function managedFiles(marker, playbookName) {
-  if (!Array.isArray(marker?.files)) return marker?.files ?? {};
-  const result = {};
+function managedFiles(marker, playbookName, invalidEntry) {
+  if (!Array.isArray(marker?.files)) return Object.entries(marker?.files ?? {});
+  const result = [];
   for (const entry of marker.files) {
-    if (entry === null) throw new Error('Invalid file entry in installation metadata.');
+    if (entry === null) { invalidEntry(); continue; }
     const original = entry.path ?? entry.relativePath;
-    if (typeof original !== 'string' || !original.startsWith(playbookName + '/')) continue;
-    result[original.slice(playbookName.length + 1)] = entry.sourceHash;
+    if (typeof original !== 'string' || !original.replaceAll('\\', '/').startsWith(playbookName + '/')) continue;
+    result.push([original.slice(playbookName.length + 1), entry.sourceHash]);
   }
   return result;
 }
@@ -291,9 +293,94 @@ export async function playbookSearch({ target, query, maxResults, maxChars, curs
     scope: scopeHash({ snapshot: data.snapshot, registry: pb.workspace?.hash, kind: 'aapb.search', query, view, filters }),
     cursor, pageSize: maxResults, maxChars });
 }
-export async function playbookValidate({ target, view = 'issues', pageSize, maxChars, cursor, recordSource = undefined }) {
-  if (!['summary', 'issues', 'warnings'].includes(view)) throw new Error('Validation view must be summary, issues or warnings.');
-  const pb = await locatePlaybook(target, recordSource), data = await inspectRecords(pb), issues = [];
+// Keep link labels (including inline code) intact as links, but ignore examples.
+// Only pair equal-length backtick runs on the same line. An unmatched delimiter
+// must not hide later links. Compute the next match once per run.
+function maskCodeSpans(line) {
+  if (!line.includes('`') || !line.includes('](')) return line;
+  const runs = [...line.matchAll(/`+/g)];
+  const next = new Map(), pairs = [];
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const width = runs[i][0].length;
+    pairs[i] = next.get(width);
+    next.set(width, i);
+  }
+  let start = 0, result = '';
+  for (let i = 0; i < runs.length; i++) {
+    const end = pairs[i];
+    if (end === undefined) continue;
+    let pos = runs[i].index;
+    while (pos && line[pos - 1] === '\\') pos--;
+    if ((runs[i].index - pos) % 2) continue;
+    const after = runs[end].index + runs[end][0].length;
+    result += line.slice(start, runs[i].index) + line.slice(runs[i].index, after).replace(/[\[\]]/g, ' ');
+    start = after;
+    i = end;
+  }
+  return result + line.slice(start);
+}
+
+function markdownProse(text) {
+  if (!text.includes('`') && !text.includes('~~~')) return text;
+  let fence, indent = 0;
+  return text.split(/\r\n?|\n/).map(line => {
+    if (fence) {
+      // A list item can end before its fence is closed. Resume checking
+      // prose as soon as a nonblank line leaves the item.
+      if (!indent || !line.trim() || line.startsWith(' '.repeat(indent))) {
+        const close = /^ {0,3}(`{3,}|~{3,})/.exec(line.slice(indent));
+        if (close && close[1].startsWith(fence) && !line.slice(indent + close[0].length).trim()) fence = undefined;
+        return '';
+      }
+      fence = undefined;
+    }
+    const run = /^( {0,3}(?:[-+*]|\d{1,9}[.)]) {1,4})? {0,3}(`{3,}|~{3,})/.exec(line);
+    if (run && !(run[2][0] === '`' && line.slice(run[0].length).includes('`'))) {
+      indent = run[1]?.length ?? 0;
+      fence = run[2];
+      return '';
+    }
+    return maskCodeSpans(line);
+  }).join('\n');
+}
+
+// Compare known text with the installation hash. Never rewrite the file or
+// normalize the bytes used for ownership, migration or rollback.
+function matchesTextFormat(text, actual, expected) {
+  if (text === undefined || !/^[a-f0-9]{64}$/.test(expected)) return false;
+  if (sha256(text) !== actual && sha256('\uFEFF' + text) !== actual) return false;
+  const lf = text.replace(/\r\n/g, '\n');
+  for (const body of [lf, lf.replace(/\n/g, '\r\n')]) {
+    if (sha256(body) === expected || sha256('\uFEFF' + body) === expected) return true;
+  }
+  return false;
+}
+
+async function compareLargeTarget(file, info, relative, hash, actual, data, integrity) {
+  // A byte comparison never completes text inspection. Keep the original
+  // warning, even when the stored hash matches or edits are filtered out.
+  data.scan.complete = false;
+  if (!data.warnings.some(w => w.path === relative && ['unreadable-record', 'scan-byte-limit'].includes(w.code))) {
+    data.warnings.push(warning(relative, 'unreadable-record', `File size ${info.size} bytes exceeds the read limit of ${MAX_FILE_BYTES} bytes.`));
+  }
+  integrity.skipped++;
+  if (actual) throw new Error('Managed file changed after text inspection.');
+  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) throw new Error('Expected a SHA-256 installation hash.');
+  if (info.size > MAX_HASH_FILE_BYTES || integrity.reservedBytes + info.size > MAX_HASH_BYTES) {
+    throw new Error('Large managed file exceeds the per-file or remaining hash budget.');
+  }
+  integrity.reservedBytes += info.size;
+  return hashManagedFile(file, info);
+}
+
+export async function playbookValidate({ target, view = 'issues', pageSize, maxChars, cursor, recordSource = undefined, scope = undefined, hashLarge = false }) {
+  if (typeof hashLarge !== 'boolean') throw new Error('hashLarge must be a boolean.');
+  if (!['summary', 'issues', 'other-issues', 'warnings'].includes(view)) throw new Error('Validation view must be summary, issues, other-issues or warnings.');
+  if (scope !== undefined && scope !== 'working') throw new Error('Validation scope must be working when supplied.');
+  const pb = await locatePlaybook(target, recordSource);
+  const filters = scope ? await normalizeFilters({ scope }, pb) : undefined;
+  const selection = filters ? { scope, roots: ['CURRENT.md', 'knowledge', ...filters.logRoots] } : {};
+  const data = await inspectRecords(pb, filters), issues = [];
   let issuesLimited = false;
   const addIssue = (issue) => { if (issues.length < 10000) issues.push(issue); else issuesLimited = true; };
   if (!pb.exists) addIssue({ path: pb.name, code: 'missing', message: 'No playbook found.' });
@@ -301,11 +388,12 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
   if (pb.exists && !current) addIssue({ path: 'CURRENT.md', code: 'missing-entrypoint', message: 'A readable current-state entrypoint is missing.' });
   for (const { relative, text } of data.documents) {
     if (issuesLimited) break;
-    if (relative.endsWith('.json')) {
+    const extension = path.extname(relative).toLowerCase();
+    if (extension === '.json') {
       try { JSON.parse(text); } catch { addIssue({ path: relative, code: 'invalid-json', message: 'Invalid JSON record.' }); }
     }
-    if (!relative.endsWith('.md')) continue;
-    for (const match of text.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    if (extension !== '.md' || !text.includes('](')) continue;
+    for (const match of markdownProse(text).matchAll(/\[[^\[\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
       if (issuesLimited) break;
       const link = match[1].replace(/^<|>$/g, '');
       if (/^(?:[a-z]+:|#|\/)/i.test(link)) continue;
@@ -323,41 +411,84 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
   }
   const markerFile = path.join(pb.directory, MARKER);
   let markerHash = null;
+  const integrity = { fileBytes: MAX_HASH_FILE_BYTES, totalBytes: MAX_HASH_BYTES, reservedBytes: 0, matched: 0, modified: 0, skipped: 0 };
+  const largeHashes = [];
+  if (hashLarge) Object.assign(data.scan, { largeManaged: integrity });
   if (pb.exists && await statOrNull(markerFile)) {
-    let managedName;
+    const texts = new Map(data.documents.map(d => [d.relative, d.text]));
     try {
       const markerBytes = await readBytes(markerFile, Math.min(MAX_FILE_BYTES, MAX_SCAN_BYTES - data.scan.inspectedBytes));
       data.scan.inspectedBytes += markerBytes.length;
       markerHash = sha256(markerBytes);
       const marker = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(markerBytes).replace(/^\uFEFF/, ''));
-      const entries = managedFiles(marker, pb.name);
-      for (const [name, expected] of Object.entries(entries)) {
+      const entries = managedFiles(marker, pb.name, () => {
+        data.scan.complete = false;
+        addIssue(warning(MARKER, 'invalid-marker', 'Invalid file entry in installation metadata.'));
+      });
+      const seen = new Map();
+      for (const [name, expected] of entries) {
         if (issuesLimited) break;
         const hash = typeof expected === 'string' ? expected : expected?.sourceHash;
-        if (!hash) continue;
-        managedName = name;
-        const file = await safePath(pb.directory, name);
-        if (!await statOrNull(file)) addIssue({ path: name, code: 'managed-missing', message: 'Managed file is missing.' });
-        else {
-          let actual = data.hashes[name];
-          if (!actual) {
-            const bytes = await readBytes(file, Math.min(MAX_FILE_BYTES, MAX_SCAN_BYTES - data.scan.inspectedBytes));
-            data.scan.inspectedBytes += bytes.length; actual = sha256(bytes);
+        const relative = name.replaceAll('\\', '/');
+        if (filters && !workingPath(relative, filters.logRoots[0])) continue;
+        // Different legacy separators can identify the same managed target.
+        // A later hash must never silently replace an earlier one.
+        const key = pathKey(relative);
+        if (seen.has(key)) {
+          if (seen.get(key) !== hash) {
+            data.scan.complete = false;
+            addIssue(warning(MARKER, 'invalid-marker', recordErrorMessage(new Error('Conflicting installation hashes.'), relative)));
           }
-          if (actual !== hash) addIssue({ path: name, code: 'managed-modified', message: 'Preserved user modification; do not overwrite.' });
+          continue;
+        }
+        seen.set(key, hash);
+        if (!hash && !hashLarge) continue;
+        try {
+          const file = await safePath(pb.directory, name);
+          const info = await statOrNull(file);
+          const oversized = hashLarge && info?.isFile() && info.size > MAX_FILE_BYTES;
+          if (!hash && !oversized) continue;
+          if (!info) {
+            addIssue({ path: name, code: 'managed-missing', message: 'Managed file is missing.' });
+            continue;
+          }
+          let actual = Object.hasOwn(data.hashes, relative) ? data.hashes[relative] : undefined;
+          if (oversized) {
+            actual = await compareLargeTarget(file, info, relative, hash, actual, data, integrity);
+            largeHashes.push([relative, actual]);
+            integrity.skipped--;
+            if (actual === hash.toLowerCase()) { integrity.matched++; continue; }
+            integrity.modified++;
+          } else if (!actual) {
+            const bytes = await readBytes(file, Math.min(MAX_FILE_BYTES, MAX_SCAN_BYTES - data.scan.inspectedBytes));
+            data.scan.inspectedBytes += bytes.length;
+            actual = sha256(bytes);
+          }
+          if (actual !== hash) {
+            const formatOnly = matchesTextFormat(texts.get(relative), actual, hash);
+            addIssue({ path: name, code: 'managed-modified', message: 'Preserved user modification; do not overwrite.',
+              ...(formatOnly ? { formatOnly: true } : {}) });
+          }
+        } catch (e) {
+          // Preserve the 2.3.0 code and path. One inaccessible target does not
+          // invalidate the rest of the installation list.
+          data.scan.complete = false;
+          addIssue(warning(MARKER, 'invalid-marker', recordErrorMessage(e, name)));
         }
       }
-    } catch (e) { data.scan.complete = false; addIssue(warning(MARKER, 'invalid-marker', recordErrorMessage(e, managedName))); }
+    } catch (e) { data.scan.complete = false; addIssue(warning(MARKER, 'invalid-marker', recordErrorMessage(e))); }
   }
   if (issuesLimited) { data.scan.complete = false; data.warnings.push(warning('', 'issue-limit', 'Validation issue limit reached; inspect source files directly.')); }
   const counts = {};
   for (const issue of issues) counts[issue.code] = (counts[issue.code] ?? 0) + 1;
-  const metadata = report('aapb.validate', { ok: issues.length === 0 && data.scan.complete, view, ...contextMetadata(pb), issueCount: issues.length, issueCounts: counts,
+  const formatOnlyCount = issues.filter(issue => issue.formatOnly).length;
+  const metadata = report('aapb.validate', { ...selection, ...(formatOnlyCount ? { formatOnlyCount } : {}), ok: issues.length === 0 && data.scan.complete, view, ...contextMetadata(pb), issueCount: issues.length, issueCounts: counts,
     ...(current ? reviewState(current.text) : {}),
     warnings: warningSummary(data.warnings), scan: data.scan, complete: data.scan.complete, configurationOnly: true, runtimeVerified: false });
   if (view === 'summary') { if (cursor !== undefined) throw new Error('A summary does not accept a cursor.'); return metadata; }
-  return pageItems({ items: view === 'issues' ? issues : data.warnings, key: 'issues', metadata,
-    scope: scopeHash({ snapshot: data.snapshot, markerHash, kind: metadata.kind, view, issues }), cursor, pageSize, maxChars });
+  const items = view === 'warnings' ? data.warnings : view === 'other-issues' ? issues.filter(i => i.code !== 'managed-modified') : issues;
+  return pageItems({ items, key: 'issues', metadata,
+    scope: scopeHash({ snapshot: data.snapshot, markerHash, ...(hashLarge ? { largeHashes, integrity, warnings: data.warnings } : {}), registry: pb.workspace?.hash, kind: metadata.kind, view, issues, ...selection }), cursor, pageSize, maxChars });
 }
 
 export async function bootstrapRecords(options) {

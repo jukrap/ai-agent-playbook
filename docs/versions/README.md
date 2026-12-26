@@ -20,6 +20,7 @@ Your app can launch a separate copy. If you use MCP, check the executable and la
 
 | Version | Changes and upgrade guidance |
 | --- | --- |
+| [2.4.0](2.4.0.md) | Working-scope validation, filtered issue pages and optional hashes for large managed files. [Test results](../benchmarks.md#validation-24) |
 | [2.3.0](2.3.0.md) | Migration previews, record diagnostics and older decisions. |
 | [2.2.0](2.2.0.md) | MCP search defaults, response changes and restoring a 2.1.0 server. |
 | [2.1.0](2.1.0.md) | Record guide, file-based text search and setup rollback. |
@@ -42,7 +43,7 @@ Releases after 2.2.0 follow [Semantic Versioning](https://semver.org/). Patches 
 | CLI | Documented commands, options, defaults, exit status meanings and JSON field types, presence rules and meanings. |
 | MCP | Documented tool names, arguments, defaults, read-only scope, record sources and response field contracts. These cover search units, exact reads, errors, warnings, scan completeness and continuation rules. |
 
-Clients should ignore new fields, tolerate new diagnostic codes and check whether optional fields are present. Human-readable text, tool descriptions, internal modules, JSON key order and page boundaries can change. Pass cursors through without inspecting them. Start at the first page when changing the version, record source or search view. The package and record schema have separate versions.
+Clients should ignore new fields, tolerate new diagnostic codes and check whether optional fields are present. Human-readable text, tool descriptions, internal modules, JSON key order and page boundaries can change. Pass cursors through without inspecting them. Start at the first page when changing the version, record source, scope or view. The package and record schema have separate versions.
 
 <a name="do-i-need-to-convert-my-records"></a>
 

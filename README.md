@@ -123,6 +123,8 @@ The optional MCP server provides four read-only tools. Your agent needs separate
 
 ## Benchmarks
 
+**Validation in 2.4.0** · In tests on copies of 14 projects during development, the validator found six previously missed edits to managed files and stopped reporting four broken links in code examples. [Results by scope and limits](docs/benchmarks.md#validation-24)
+
 **Migration in 2.3.0** · We migrated records with 2.2.0 and rolled them back with 2.3.0, then tested the reverse. All 12 combinations restored the original files byte for byte. [What we tested and when migration stopped](docs/benchmarks.md#migration-checks)
 
 | Measurement | Earlier version | Later version |
@@ -139,6 +141,8 @@ Token estimates cover the text returned across 12 synthetic tasks. The 2.2 MCP r
 ## Upgrading
 
 **2.x** · Keep your existing records. [MCP in 2.2.0](docs/versions/2.2.0.md) groups results by file and omits some fields. Pin the server to `ai-agent-playbook@2.1.0` if a client needs the previous full response.
+
+[AAPB 2.4.0](docs/versions/2.4.0.md) adds `aapb records validate --scope working` for checking active records. Existing records need no migration.
 
 [2.3.0](docs/versions/2.3.0.md) shows whether migration will create a recovery file and which drafts need review.
 

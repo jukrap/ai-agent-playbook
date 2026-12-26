@@ -65,7 +65,7 @@ aapb records status --view records --page-size 5 --json
 | --- | --- |
 | `records status` | `summary`(기본값), `records`, `warnings`, `repositories` |
 | `records search` | `files`(일반 출력 기본값), `results`(JSON 기본값), `warnings` |
-| `records validate` | `issues`(기본값), `summary`, `warnings` |
+| `records validate` | `issues`(기본값), `summary`, `warnings`, `other-issues`(2.4.0) |
 
 프로젝트와 기록 위치, 보기 방식, 검색어, 범위, 필터를 유지합니다. `worklog list`는 저장소와 주제, 월도 같아야 합니다. 파일이나 작업 공간 등록 정보가 달라졌다면 처음부터 다시 요청합니다.
 
@@ -87,7 +87,27 @@ aapb records search --query "인증" --path memory/decisions
 
 선택한 기록 출처에서 루트의 `CURRENT.md`와 `knowledge` 아래의 기록, 작업 일지 폴더 **한 곳**을 검색합니다. 일지 경로는 `manifest.recordPaths.worklogs` 설정을 우선합니다. 설정이 없으면 기존 `workflows/worklogs`를 쓰고, 이 폴더도 없으면 `worklogs`를 씁니다. 설정한 경로가 검색 범위와 충돌하거나 안전하지 않으면 오류가 납니다. 파일이 아직 없어도 검색 대상 경로는 응답에 표시됩니다. `path`로 범위를 더 좁힐 때는 이 경로 안에서 지정합니다.
 
-다음 페이지를 요청할 때도 같은 범위를 지정합니다. 범위 옵션을 추가하거나 빼면 처음부터 다시 검색합니다. 검색 완료 표시는 선택한 범위에만 적용됩니다. 보관 기록까지 포함해 기록 출처 전체의 링크를 검사하려면 별도로 `records validate`나 `aapb_validate`를 실행합니다.
+다음 페이지를 요청할 때도 같은 범위를 지정합니다. 범위 옵션을 추가하거나 빼면 처음부터 다시 검색합니다. 검색 완료 표시는 선택한 범위에만 적용됩니다. 보관 기록까지 포함해 기록 출처 전체의 링크를 검사하려면 범위 옵션 없이 `records validate`나 `aapb_validate`를 실행합니다.
+
+## 검증 범위와 문제 목록
+
+[2.4.0](versions/2.4.0.ko.md)의 `records validate --scope working`과 `"scope":"working"`을 지정한 `aapb_validate`는 작업 범위 검색과 같은 경로를 선택하고 응답 최상위에 `scope`와 `roots`를 반환합니다. 기록과 관리 파일 검사는 이 경로 안에서 진행합니다. 경로 설정과 관리 여부를 확인하는 데 필요한 매니페스트와 설치 목록도 읽습니다. `scope`를 생략하면 기본값인 기록 출처 전체를 검사합니다.
+
+`--view other-issues` 또는 `"view":"other-issues"`는 `issues` 페이지에서 `managed-modified`만 제외합니다. `page.totalItems`는 이 목록의 전체 항목 수입니다. `issueCount`, `issueCounts`, `warnings`, `complete`, `scan.complete`는 선택한 범위의 검사 전체를 반영합니다. `ok` 판정과 CLI 종료 상태, MCP의 `isError`에는 기본 보기와 같은 규칙이 적용됩니다. 이 보기의 목록이 비어 있어도 검증 결과는 실패일 수 있습니다. 범위나 보기를 바꾸면 커서를 빼고 새로 요청합니다.
+
+UTF-8 BOM이나 LF/CRLF 줄바꿈만 바꿔 저장된 해시를 재현할 수 있으면 해당 `managed-modified` 항목에 `formatOnly: true`가 표시됩니다. 최상위 `formatOnlyCount`는 현재 보기에서 빠진 항목까지 포함해 선택한 범위 안의 해당 항목을 모두 셉니다. 0이면 필드를 생략합니다. 이 표시는 검증 판정에 영향을 주지 않습니다.
+
+관리 파일을 읽지 못하면 그 파일의 상대 경로를 메시지에 담아 `invalid-marker`를 보고하고 나머지 파일의 검사를 계속합니다. 이때 `complete`와 `scan.complete`는 `false`입니다. 파일 크기와 검사 한도는 그대로 적용됩니다. Markdown 링크 검사는 한 줄 안의 백틱 코드와 일반적인 울타리 코드 블록을 건너뜁니다. 이 검사는 일부 Markdown 문법을 처리합니다.
+
+설치 목록에서 같은 파일에 서로 다른 해시를 지정하면 `invalid-marker`를 보고하고 검사를 불완전으로 표시합니다. 같은 경로에 `/`와 `\`를 섞어 쓴 경우도 확인합니다. Markdown과 JSON 확장자는 대소문자를 구분하지 않습니다. 참조형 링크, 여러 줄 링크, 복잡하게 중첩한 목록은 별도로 확인하세요.
+
+### 대형 관리 파일 대조
+
+2.4.0에서 `records validate --hash-large` 또는 `aapb_validate`의 `{"hashLarge":true}`를 사용하면 선택한 범위의 설치 목록에 있는 파일 중 500,000바이트를 넘는 일반 파일을 SHA-256으로 대조합니다. 파일당 1,000,000바이트, 요청당 합계 4,000,000바이트까지 별도로 읽습니다. 파일의 원래 바이트를 그대로 비교하므로 인코딩이나 줄바꿈 차이도 변경으로 집계합니다. 본문과 해시 값은 응답에 담지 않습니다.
+
+- `scan.largeManaged`에 대조 결과를 집계합니다. `matched`는 일치, `modified`는 불일치, `skipped`는 크기를 확인한 대형 파일 중 대조를 마치지 못한 건수입니다. `fileBytes`와 `totalBytes`는 각각 파일당 한도와 총한도입니다. `reservedBytes`는 대조에 배정한 바이트 수로, 읽다가 실패한 파일도 포함합니다.
+- 해시가 다르면 `managed-modified`로 표시합니다. 한도 초과, 잘못된 해시, 하드링크 등으로 대조할 수 없으면 `invalid-marker`가 남습니다. 목록에서 빠진 파일은 대조하지 않습니다.
+- 해시가 일치해도 JSON 문법이나 링크를 검사한 것은 아닙니다. 본문을 건너뛴 경우 경고가 남고 `complete`와 `ok`는 `false`입니다. 옵션을 바꾸면 커서 없이 처음부터 요청하세요.
 
 ## MCP에서 같은 요청하기
 
@@ -143,14 +163,14 @@ MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `rec
 | 최대 본문 | UTF-16 100,000단위 | 읽는 텍스트 또는 JSON으로 표현한 목록의 크기 |
 | 목록 페이지 | 기본 20개, 최대 100개 | 항목을 온전히 반환. 검색은 `maxResults` 사용 |
 | MCP 결과 전체 | UTF-8 기준 256 KiB | 텍스트, 구조화된 결과와 부가 정보를 포함합니다. JSON-RPC 전송 형식은 제외합니다. |
-| 파일 하나 | 500,000바이트 | 읽을 수 있는 기록 파일의 크기 |
+| 파일 하나 | 500,000바이트 | 본문을 검사할 수 있는 기록 파일의 크기 |
 | 기록 탐색 | 2,000개 항목 | 폴더, 링크, 지원하는 확장자의 파일 등. 상세 검사 결과에는 `scan.visitedEntries`로 표시 |
 | 그 밖의 일반 파일 | 10,000개 파일 | `scan.unsupportedFiles`로 별도 집계. 상세 검사 결과에는 `scan.limits.unsupportedFiles`에 한도 표시 |
 | 기록 검색과 검증 | 요청당 32,000,000바이트 | 검사하는 텍스트 합계 |
 | `worklog list` | 요청당 8,000,000바이트 | 파일 앞부분은 하나당 최대 16,384바이트, 폴더 깊이는 최대 16 |
 | 일치한 줄 / 검증 문제 | 각각 10,000개 | 한도를 초과한 검사는 불완전으로 표시. 파일별 보기에도 동일하게 적용 |
 
-문법에 문제가 없는 JSON 파일도 크기가 500,001바이트면 `unreadable-record` 경고가 나올 수 있습니다. 이때 검증 결과가 `issueCount: 0`이어도 `scan.complete: false`, `ok: false`가 됩니다. `working` 검색이 끝났다고 해서 범위 밖의 파일까지 검사한 것은 아닙니다. 파일 크기를 확인하고 대용량 보고서는 따로 검토하세요. `--max-chars`를 늘려도 파일 크기 제한은 그대로입니다.
+문법에 문제가 없는 JSON 파일도 크기가 500,001바이트면 `unreadable-record` 경고가 나올 수 있습니다. 이때 검증 결과가 `issueCount: 0`이어도 `scan.complete: false`, `ok: false`가 됩니다. `working` 검색과 검증의 완료 표시는 선택한 경로에만 적용됩니다. 파일 크기를 확인하고 대용량 보고서는 따로 검토하세요. `--max-chars`를 늘려도 파일 크기 제한은 그대로입니다.
 
 **출력을 공유하기 전에** 비공개 내용과 로컬 경로를 지우세요. CLI와 MCP에서 `path`가 상대 경로여도 경고나 오류 메시지에는 절대 경로가 포함될 수 있습니다.
 

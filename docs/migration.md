@@ -10,6 +10,8 @@ Preview migration before applying it. A project with a readable `CURRENT.md` may
 
 <a name="1-find-out-what-would-change"></a>
 
+**Upgrading from 2.3.0 to 2.4.0?** Keep your records in place. You can use the new validation options without rerunning migration. [Validation and rollback](versions/2.4.0.md)
+
 ## 1. Preview migration
 
 Run AAPB 2.x from the project folder.

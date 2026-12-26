@@ -16,7 +16,7 @@
 
 - For questions or unchanged work, leave records alone unless asked. Use `.ai-agent-playbook/GUIDE.md` when choosing a location.
 - Save dated checks in a work log first. Document reusable decisions in `knowledge/` with scope and sources. Keep drafts separate until verified. Preserve old and private records.
-- Assign one editor to each shared file. Reread `CURRENT.md` before saving and keep other edits. Include the goal, constraints, verified results, evidence links and next check.
+- Assign one editor to each shared file. Reread `CURRENT.md` before saving and keep other edits. Keep the goal, constraints, verified results, evidence links and next check visible. Replace outdated statements once the work log preserves their history.
 
 ## Delivery
 

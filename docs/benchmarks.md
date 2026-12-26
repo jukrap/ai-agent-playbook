@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Version history](versions/README.md) · [Korean](../translations/ko/docs/benchmarks.ko.md)
 
-[2.0](#handoff) tested whether agents could resume work from files. [2.1](#cli-search) and [2.2](#mcp-search) changed how the CLI and MCP display matches. [2.3](#migration-checks) tested whether projects could migrate and roll back across versions.
+[2.0](#handoff) tested whether agents could resume work from files. [2.1](#cli-search) and [2.2](#mcp-search) changed how the CLI and MCP display matches. [2.3](#migration-checks) tested whether projects could migrate and roll back across versions. [2.4](#validation-24) compared changing the scan scope with filtering the results.
 
 The search tests measured how soon a known file appeared. The [model sessions](#model-usage) measured what the agent actually consumed. A shorter response didn't always lead to a faster answer.
 
@@ -167,6 +167,30 @@ Repeating the two migrations made no further changes. We edited a managed file i
 - We compared the 2.2.0 and 2.3.0 npm releases on the same fixture. Seven CLI cases and eight MCP calls covered status, reads, search, pagination and validation. The tested responses and MCP tool definitions matched. See the [2.3.0 guide](versions/2.3.0.md) for the new diagnostics.
 
 These checks covered compatibility and preservation of existing records. We didn't measure model usage or answer accuracy for 2.3.0.
+
+<a name="validation-24"></a>
+
+## Record validation in 2.4.0
+
+We compared 2.3.0 with a development build on the same 14 project copies. The full scan reported 296 issues, up from 294. Continuing past an unreadable managed file uncovered six more edits. Four false reports of broken links in code examples disappeared.
+
+| Scan | Issues | Warnings | Complete scans | Projects passing |
+| --- | ---: | ---: | ---: | ---: |
+| 2.3.0, full | 294 | 9 | 11/14 | 3/14 |
+| Development build, full | 296 | 9 | 11/14 | 3/14 |
+| Development build, `--scope working` | 120 | 4 | 13/14 | 5/14 |
+
+**Which files were checked?** The working scope covers `CURRENT.md`, `knowledge/` and the project's worklog directory. That includes old snapshots stored there. A lower count after narrowing the scope says nothing about issues outside those directories.
+
+**Which issues were displayed?** Across all pages, `--view other-issues` showed 84 of the 120 working issues. The 36 managed edits still counted toward `issueCount`. In the full scan, changing only the UTF-8 BOM or line endings reproduced the installation hash for 41 of 126 managed edits. Those still counted as edits.
+
+**What about large files?** In a separate test, we copied 197 selected files from three projects. Seven JSON files exceeded the text limit. One was listed in the installation metadata. With `--hash-large` the validator confirmed that file had changed. The warnings about skipped text checks remained. [Limits and response fields](record-responses.md#compare-oversized-managed-files)
+
+### What we tested
+
+The 14 copies contained 102,086 record files. For links to other locations within a project, we reproduced whether the targets existed. We used empty directories for Git internals and junctions. The table predates final fixes for conflicting hashes, fenced code in lists and mixed-case extensions. We didn't rerun the 14-copy comparison on the final archive.
+
+We separately tested the candidate code against 2.3.0 in both migration and rollback directions. Three record folder names and two migration paths gave 12 combinations. All 66 original files were restored byte for byte. In 24 cases with later edits, rollback stopped and preserved the edits. All 241 tests passed on Windows with Node.js 22. [Upgrade and rollback](versions/2.4.0.md)
 
 ## Model usage
 

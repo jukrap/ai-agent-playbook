@@ -65,7 +65,7 @@ aapb records status --view records --page-size 5 --json
 | --- | --- |
 | `records status` | `summary` (default), `records`, `warnings`, `repositories` |
 | `records search` | `files` (plain text default), `results` (JSON default), `warnings` |
-| `records validate` | `issues` (default), `summary`, `warnings` |
+| `records validate` | `issues` (default), `summary`, `warnings`, `other-issues` (2.4.0) |
 
 Keep the project, record source, view, query, scope and filters unchanged. For `worklog list`, repeat the repository, topic and month. If a file or workspace registration changes, start again.
 
@@ -87,7 +87,27 @@ With `records search --scope working` or `aapb_search` with `"scope":"working"`,
 
 Within the selected record source, the search covers the root `CURRENT.md`, the `knowledge` tree and **one** worklog directory. The worklog path comes from `manifest.recordPaths.worklogs` when configured. Otherwise AAPB uses `workflows/worklogs` if it exists and `worklogs` if it does not. A conflicting or unsafe configured path raises an error. The response lists the selected paths even if some are missing. A `path` filter must fall inside those roots.
 
-Repeat the same scope on every page. Start a new search if you add or drop it. A complete scan here covers only this selection. Use `records validate` or `aapb_validate` separately to check links across the record source, including archived records.
+Repeat the same scope on every page. Start a new search if you add or drop it. A complete scan here covers only this selection. Use unscoped `records validate` or `aapb_validate` separately to check links across the record source, including archived records.
+
+## Validation scope and issue pages
+
+In [AAPB 2.4.0](versions/2.4.0.md), `records validate --scope working` and `aapb_validate` with `"scope":"working"` use the same root selection and return the same top-level `scope` and `roots` fields as working search. Only those roots are scanned for records and managed files. AAPB still reads the manifest and installation list as needed for configuration and ownership checks. Omit `scope` for the full-source validation used by default.
+
+Use `--view other-issues` or `"view":"other-issues"` to exclude only `managed-modified` from the `issues` page. `page.totalItems` counts the filtered list. `issueCount`, `issueCounts`, `warnings`, `complete` and `scan.complete` still describe all checks in the selected scope. The `ok` verdict, CLI exit status and MCP `isError` follow the same rules as in the default view. An empty filtered list can accompany a failing verdict. Start a new request without a cursor when changing scope or view.
+
+A `managed-modified` issue can include `formatOnly: true` if changing only the UTF-8 BOM or LF/CRLF line endings reproduces the stored hash. The optional top-level `formatOnlyCount` counts all such issues in scope, including issues hidden by the current view, and is omitted when the count is zero. These flags leave the validation verdict unchanged.
+
+If AAPB cannot read a managed file, it reports `invalid-marker` with the managed file's relative path in the message and continues checking the remaining files. `complete` and `scan.complete` are then false. File size and scan limits still apply. Markdown link checks skip same-line backtick code spans and ordinary fenced code blocks. These checks cover a limited set of Markdown syntax.
+
+Conflicting hashes for the same managed path produce `invalid-marker` and leave the scan incomplete, including paths written with different slash directions. Markdown and JSON extensions are case-insensitive. Check reference links, multiline links and deeply nested lists separately.
+
+### Compare oversized managed files
+
+In 2.4.0, use `records validate --hash-large` or pass `{"hashLarge":true}` to `aapb_validate`. For regular files over 500,000 bytes listed in the selected scope's installation metadata, AAPB compares SHA-256 hashes. The extra read budget is 1,000,000 bytes per file and 4,000,000 bytes per request. Raw byte comparisons count encoding and line-ending changes as edits. The response omits file contents and digests.
+
+- `scan.largeManaged` counts matches (`matched`), differences (`modified`) and oversized files identified but left unverified (`skipped`). `fileBytes` and `totalBytes` are the per-file and total limits. `reservedBytes` includes the space charged for reads that later failed.
+- Differences produce `managed-modified`. Budget limits, invalid hashes and hard links can prevent comparison and leave an `invalid-marker` issue. Unlisted files are outside this comparison.
+- A match says nothing about JSON syntax or links. Skipped text checks still produce warnings and leave `complete` and `ok` false. Start without a cursor when changing the option.
 
 ## Equivalent MCP requests
 
@@ -141,14 +161,14 @@ Keep the source, operation, filters, query and view unchanged. In a workspace, `
 | Maximum content | 100,000 UTF-16 units | Counts text or the serialized list |
 | List page | 20 default, 100 maximum | Complete items. Search uses `maxResults` |
 | Complete MCP result | 256 KiB UTF-8 | Text and structured representations plus metadata. Excludes JSON-RPC envelope |
-| One file | 500,000 bytes | Maximum readable record file |
+| One file | 500,000 bytes | Maximum file size for text inspection |
 | Record traversal | 2,000 entries | Directories, links, files with supported extensions and other entries. Full scan reports include `scan.visitedEntries` |
 | Other regular files | 10,000 files | Separate count in `scan.unsupportedFiles`. Full scan reports include `scan.limits.unsupportedFiles` |
 | Record search and validation | 32,000,000 bytes per request | Total text inspection |
 | `worklog list` | 8,000,000 bytes per request | Inspect up to 16,384 bytes per header, maximum directory depth 16 |
 | Matching lines / validation issues | 10,000 each | Exceeding either limit makes that scan incomplete, even in file view |
 
-A valid JSON file of 500,001 bytes can trigger an `unreadable-record` warning. In that case, validation can return `issueCount: 0` with `scan.complete: false` and `ok: false`. A successful `working` search only covers its selected paths. Check the file size and inspect large reports separately. Increasing `--max-chars` won't raise the file size limit.
+A valid JSON file of 500,001 bytes can trigger an `unreadable-record` warning. In that case, validation can return `issueCount: 0` with `scan.complete: false` and `ok: false`. A successful `working` search or validation only covers its selected paths. Check the file size and inspect large reports separately. Increasing `--max-chars` won't raise the file size limit.
 
 **Before sharing output**, remove private text and local paths. CLI and MCP warnings and errors can include an absolute path in the message even when `path` is relative.
 

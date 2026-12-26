@@ -123,7 +123,19 @@ In a [workspace](workspaces.md), `recordSource` selects the records to read and 
 
 Choose `current`, `knowledge`, `worklog` or `other` for `kind`. The optional `"scope":"working"` limits search to the root CURRENT.md, the knowledge folder and one worklog folder. With this option, `path` must fall within the returned `roots`. For a wider search, omit `scope`. Check the input schema on older servers.
 
-These options filter search only. Validation checks the selected record source, and the server's read permissions apply across it. For conflicting records, verify the decision against its sources.
+Validation defaults to the full selected record source. The server's read permissions apply across that source. For conflicting records, verify the decision against its sources.
+
+## Validate active records
+
+With [AAPB 2.4.0](versions/2.4.0.md), call `aapb_validate` with these arguments to check the working scope and page through issues other than `managed-modified`.
+
+```json
+{"scope":"working","view":"other-issues"}
+```
+
+The response's `scope` and `roots` identify the same selection as working search. `issues` and `page.totalItems` reflect the filtered list. Validation totals, warnings, completeness and `isError` still reflect the checks across the selected scope. Continue with the same arguments and pass `page.nextCursor` as `cursor`. Omit the cursor when changing scope or view. These options affect the request and leave the server's read permissions unchanged. See [validation response fields](record-responses.md#validation-scope-and-issue-pages).
+
+To check large managed files for changes, pass `{"hashLarge":true}` to `aapb_validate`. This allows up to 1,000,000 extra bytes per file and 4,000,000 per request for hash comparison only. Search and text read limits stay the same. See `scan.largeManaged` for the counts. Omit the cursor when changing this option.
 
 ## Read boundary and output
 
@@ -145,4 +157,4 @@ These options filter search only. Validation checks the selected record source, 
 | Missing or unrelated records | Use the same executable to check the project directory, registered membership and record source. |
 | Unknown argument or stale tool list | Reconnect and inspect the tool schema in a new session. |
 | More pages | Continue with the same view and filters. Start again if the files changed. |
-| `scan.complete` is false | Check `warnings` or request `"view":"warnings"` without a cursor. If the search hit a traversal limit, narrow it with `path` or `scope`. Continuation only pages through the results already found. |
+| `scan.complete` is false | Check `warnings` or request `"view":"warnings"` without a cursor. If the scan hit a traversal limit, use `scope` in search or validation, or use `path` in search. Continuation only pages through the results already found. |

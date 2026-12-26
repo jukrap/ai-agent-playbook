@@ -163,8 +163,8 @@ function recordsGuidance(original, name, lang, warnings) {
     return null;
   }
   const guidance = lang === 'ko'
-    ? `이전 작업을 이어갈 때 [현재 상태](${link})와 근거를 확인하세요. 저장 위치를 정할 때만 [안내](${guide})를 여세요. 목표·결정·검증 결과·다음 행동이 달라졌을 때만 한 명이 근거를 먼저 남기고 기존 편집을 확인한 뒤 현재 상태를 갱신하세요. 질문에 답할 때는 요청 없이 기록을 바꾸지 마세요.`
-    : `To resume work, check the [current state](${link}) and its evidence. Open the [guide](${guide}) only to choose where to save records. Write only when goals, decisions, verification results or next steps change. One writer saves evidence first, checks for other edits and updates the current state. For questions, leave records unchanged unless asked.`;
+    ? `이전 작업을 이어갈 때 [현재 상태](${link})와 근거를 확인하세요. 저장 위치를 정할 때만 [안내](${guide})를 여세요. 목표·결정·검증 결과·다음 행동이 달라졌을 때만 한 명이 근거를 먼저 남기고 기존 편집을 확인한 뒤 현재 상태를 갱신하세요. 작업 경위는 일지에 남기고 오래된 설명은 고치세요. 질문에 답할 때는 요청 없이 기록을 바꾸지 마세요.`
+    : `To resume work, check the [current state](${link}) and its evidence. Open the [guide](${guide}) only to choose where to save records. Write only when goals, decisions, verification results or next steps change. One writer saves evidence first, checks for other edits and updates the current state. Keep the history in a work log and replace outdated statements. For questions, leave records unchanged unless asked.`;
   const newline = original.includes('\r\n') ? '\r\n' : '\n';
   const separator = !original ? '' : original.endsWith('\n') ? newline : newline + newline;
   return separator + [start, guidance, end, ''].join(newline);

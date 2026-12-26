@@ -4,6 +4,17 @@
 
 Release dates use the UTC publication date in the [npm registry](https://registry.npmjs.org/ai-agent-playbook).
 
+## 2.4.0 · 2026-12-26
+
+- Validate active records with `--scope working`, or page through issues other than `managed-modified` with `--view other-issues`. Both options are available in the CLI and MCP.
+- Continue checking managed files after a read failure. Flag managed edits that match the saved hash after changing only the UTF-8 BOM or LF/CRLF line endings.
+- Compare oversized managed files with their installation hashes using `--hash-large` or MCP `hashLarge`. Skipped text checks still produce warnings.
+- Skip link examples in Markdown code and check links after fenced blocks in lists. Recognize Markdown and JSON extensions regardless of case.
+- Report conflicting installation hashes for the same path as `invalid-marker` and mark the scan incomplete.
+- Explain how to refresh a handoff and check links before moving old records.
+
+[Read the 2.4.0 guide](docs/versions/2.4.0.md) · [Validation results](docs/benchmarks.md#validation-24)
+
 ## 2.3.0 · 2026-12-26
 
 - Preview recovery file creation and see which drafts still need review.

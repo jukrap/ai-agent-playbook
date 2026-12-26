@@ -9,7 +9,7 @@ import { runWorkspace, locateLocalPlaybook } from './workspace.mjs';
 import { createWorklog, listWorklogs, createKnowledge } from './record-authoring.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SWITCHES = new Set(['json', 'help', 'version', 'dry-run', 'apply', 'local-only', 'preserve-agents', 'interactive', 'yes']);
+const SWITCHES = new Set(['hash-large', 'json', 'help', 'version', 'dry-run', 'apply', 'local-only', 'preserve-agents', 'interactive', 'yes']);
 const PAGE = ['record-source', 'cursor', 'max-chars'];
 const CREATE = ['record-source', 'title', 'lang', 'repo', 'topic', 'dry-run'];
 const MIGRATION = ['record-source', 'apply', 'dry-run'];
@@ -20,7 +20,7 @@ const OPTIONS = new Map([
   ['workspace add', ['id', 'path', 'role', 'apply', 'dry-run']],
   ['workspace remove', ['id', 'apply', 'dry-run']],
   ['records status', [...PAGE, 'view', 'page-size']],
-  ['records validate', [...PAGE, 'view', 'page-size']],
+  ['records validate', [...PAGE, 'hash-large', 'scope', 'view', 'page-size']],
   ['records read', [...PAGE, 'path', 'start-line', 'end-line']],
   ['records search', [...PAGE, 'query', 'scope', 'path', 'repo', 'month', 'kind', 'view', 'max-results']],
   ['worklog new', [...CREATE, 'date']],
@@ -130,7 +130,7 @@ export async function runCli(argv, io = {}) {
       const view = flags.view ?? (flags.json ? 'results' : 'files');
       result = await playbookSearch({ target, recordSource: flags['record-source'], scope: flags.scope, path: flags.path, repo: flags.repo, month: flags.month, kind: flags.kind, query: flags.query, view, cursor: flags.cursor, maxResults: flags['max-results'], maxChars: flags['max-chars'] });
     } else if (command === 'records' && sub === 'validate') {
-      result = await playbookValidate({ target, recordSource: flags['record-source'], view: flags.view, cursor: flags.cursor, pageSize: flags['page-size'], maxChars: flags['max-chars'] });
+      result = await playbookValidate({ target, hashLarge: flags['hash-large'], recordSource: flags['record-source'], scope: flags.scope, view: flags.view, cursor: flags.cursor, pageSize: flags['page-size'], maxChars: flags['max-chars'] });
     } else if (command === 'workspace') {
       result = await runWorkspace({ target, command: sub, id: flags.id, path: flags.path, role: flags.role, apply: Boolean(flags.apply), dryRun: Boolean(flags['dry-run']) });
     } else if (command === 'worklog' && ['new', 'list'].includes(sub)) {

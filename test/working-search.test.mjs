@@ -206,8 +206,18 @@ test('CLI and MCP expose the same working scope and reject an invalid scope with
     assert.deepEqual(files.warnings, body.warnings);
     assert.notEqual((await cli('typo')).code, 0);
     assert.equal((await mcp('typo')).isError, true);
-    assert.notEqual((await cli('working', 'validate')).code, 0);
-    assert.equal((await client.callTool({ name: 'aapb_validate', arguments: { scope: 'working' } })).isError, true);
+    const validation = await cli('working', 'validate');
+    const validate = scope => client.callTool({ name: 'aapb_validate', arguments: { scope } });
+    assert.equal(validation.code, 0);
+    assert.deepEqual(validation.body.roots, body.roots);
+    assert.equal(validation.body.scan.inspectedFiles, 2);
+    const validated = await validate('working');
+    assert.equal(validated.isError, false);
+    assert.deepEqual(validated.structuredContent.roots, body.roots);
+    assert.equal(validated.structuredContent.scope, 'working');
+    assert.notEqual((await cli('typo', 'validate')).code, 0);
+    assert.equal((await validate('typo')).isError, true);
+    assert.notEqual((await cli('working', 'status')).code, 0);
   } finally { await client.close(); await transport.close(); }
   assert.deepEqual(await treeSnapshot(target), before);
 });

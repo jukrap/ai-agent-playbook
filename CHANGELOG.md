@@ -4,6 +4,13 @@
 
 Dates follow the [npm registry](https://registry.npmjs.org/ai-agent-playbook) in UTC.
 
+## 2.2.0
+
+[Update an MCP integration or restore 2.1.0](docs/versions/2.2.0.md) · [Version policy](docs/versions/README.md#version-and-compatibility-policy)
+
+- **Breaking MCP change within 2.x.** The same `mcp` command now returns one search result per file by default, with up to eight line numbers. Set `"view":"results"` for individual matching lines. Restart searches without old cursors.
+- Completed scans return fewer statistics. Search excerpts include clipping fields only when shortened. Check clients that read those fields even with `results`. Warnings, incomplete scan details, exact reads, CLI defaults and project records are unchanged.
+
 ## 2.1.0
 
 [What changed in 2.1.0 and how to undo setup changes](docs/versions/2.1.0.md)

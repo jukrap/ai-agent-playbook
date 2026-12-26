@@ -12,6 +12,12 @@ Run the [maintenance checks](maintenance.md) on the candidate you intend to ship
 | [Archive](demo.md) | Inspect the packed contents, run both executables outside the checkout, check core commands with no peers |
 | [MCP](mcp-permission-model.md) | Check the missing-peer diagnostic and call all four tools in a separate installation with peers |
 
+## Compare MCP behavior in 2.1.0 and 2.2.0
+
+Start each version’s `mcp` server separately on the same disposable project. Put a decision in the middle of 12 matching lines in one file. Search without `view`. Expect 12 items in 2.1.0 and one item with `matchCount: 12` in 2.2.0. Check that `line` and `moreLines` in 2.2.0 identify the first four and last four matches. Follow the [2.2.0 example](versions/2.2.0.md) to retrieve the middle decision with `"view":"results"` and confirm both versions read the same source text.
+
+Check a clipped excerpt and a full line in each view. Compare a complete scan with CLI JSON, then add an oversized record. Check `scan.complete`, warnings, issue counts and page continuation. For tool responses from AAPB, compare `structuredContent` with the parsed JSON text. Check `isError` separately for invalid input.
+
 ## Check the 2.1 changes
 
 Use disposable projects with fictional records. Repeat the setup and handoff in both languages.

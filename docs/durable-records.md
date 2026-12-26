@@ -26,6 +26,12 @@ Open the returned `path` inside the records folder. Replace the prompts with the
 - New logs go in a `YYYY-MM/` subfolder. AAPB uses `recordPaths.worklogs` in `manifest.json` first. If unset, it uses an existing `workflows/worklogs/`, otherwise `worklogs/`. An unsafe setting stops creation. Each log gets a unique name so parallel writers can save separate evidence.
 - `--date` sets the filing date. The `createdAt` field records when you created the file. Without `--lang` the template uses the manifest language, falling back to English.
 
+### When several people or agents work in parallel
+
+Git leaves ignored notes behind when you create a new worktree. Check which CURRENT.md each reader can open, including through [MCP](mcp-permission-model.md#confirm-actual-loading-and-behavior). Share only the relevant decision and acceptance criteria. If a worker's notes are local, send a short summary before removing the worktree.
+
+For each change, record the revision tested, any uncommitted edits, the checks run and what failed or was skipped. Reuse a passing result only if the relevant code and test environment still match. After merging, check how the changes work together. Have one person or agent update CURRENT.md with the combined result.
+
 ## Save a rule you expect to reuse
 
 Follow the relevant links from CURRENT.md first. If a link is missing or stale, check the entire knowledge folder before creating another topic.
@@ -63,7 +69,7 @@ aapb records search --query "CSV" --kind worklog --month 2026-09
 
 The first command checks worklog headers. The second searches the body. If an old log has no topic, try the text search. Search also accepts `current`, `knowledge` and `other` for `--kind`.
 
-Text output shows the first matching line per file and a count for multiple matches (`--view files`). In this example, `CSV` can match the topic `csv-export` in the opening comment before the title. To see the other lines, narrow the path and start a new search with `--view results`. JSON and MCP searches default to `results`.
+Text output shows the first matching line per file and a count for multiple matches (`--view files`). In this example, `CSV` can match the topic `csv-export` in the opening comment before the title. To see the other lines, narrow the path and start a new search with `--view results`. CLI JSON and the 2.1 MCP server default to `results`. The [2.2.0 MCP server](record-responses.md#compact-mcp-responses) defaults to `files`.
 
 ```sh
 aapb records search --query "CSV" --path knowledge/csv-export.md --view results

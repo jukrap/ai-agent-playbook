@@ -29,7 +29,7 @@ npm install -g ai-agent-playbook@2
 aapb --version
 ```
 
-To test [2.1.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0), use the [isolated package walkthrough](demo.md) without replacing your global CLI.
+To test [2.2.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0), use the [isolated package walkthrough](demo.md) without replacing your global CLI.
 
 ### Which copy am I running?
 
@@ -59,15 +59,17 @@ Open a terminal **in the project folder**. Start the guided setup.
 aapb bootstrap --interactive
 ```
 
-Choose **Quick setup** for CURRENT.md, two management files and, in 2.1, GUIDE.md. This preserves AGENTS.md and uses a local Git exclusion inside a repository. Outside Git it skips exclusion.
+Choose **Quick setup** for CURRENT.md, two management files and, since 2.1, GUIDE.md. This preserves AGENTS.md and uses a local Git exclusion inside a repository. Outside Git it skips exclusion.
 
 Choose **Customize one project** to select a Git rule or link AGENTS.md. Review the proposed files before applying. Check the result with `aapb records read`. The [first ten minutes](quick-start.md) walk through a complete example.
 
 ## Keep using a 2.0 project
 
-Updating the CLI leaves your records in place. You can search immediately. In 2.1, text searches default to `--view files`. Use `--view results` if a script expects individual lines. JSON and MCP still default to `results`.
+Updating the CLI leaves your records in place. From 2.1, plain-text searches default to `--view files`. CLI JSON still defaults to `results`. Use `--view results` for individual lines in either format.
 
-**Want GUIDE.md?** With the 2.1 CLI, preview setup in the project or shared workspace root. In the [lab](demo.md), use the local executable and pass the project path.
+**Check your MCP server separately.** [AAPB 2.2.0](versions/2.2.0.md) changes the MCP default from lines to files and omits some response fields. Pin the server to `ai-agent-playbook@2.1.0` if an integration requires the old response.
+
+**Want GUIDE.md?** With the CLI from 2.1 or later, preview setup in the project or shared workspace root. In the [lab](demo.md), use the local executable and pass the project path.
 
 ```sh
 aapb --version
@@ -75,7 +77,7 @@ aapb records status --json
 aapb bootstrap --dry-run --json
 ```
 
-Check the target, `operations`, `preserved` and `warnings`. Setup keeps your existing CURRENT.md and GUIDE.md. The 2.1 wizard skips the layout question. A saved `standard` setting or explicit `--records standard` also adds any missing worklog and knowledge READMEs. To apply the reviewed plan, run this separately.
+Check the target, `operations`, `preserved` and `warnings`. Setup keeps your existing CURRENT.md and GUIDE.md. Since 2.1, the wizard skips the layout question. A saved `standard` setting or explicit `--records standard` also adds any missing worklog and knowledge READMEs. To apply the reviewed plan, run this separately.
 
 ```sh
 aapb bootstrap --json

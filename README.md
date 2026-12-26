@@ -24,6 +24,8 @@
 
 Use Node.js 18+ and npm. **Still using 1.x?** [Check the upgrade steps](#upgrade-from-1x) before replacing your global CLI.
 
+**Using MCP?** [AAPB 2.2.0](docs/versions/2.2.0.md) changes the default search unit from lines to files and omits some response fields. Pin the server to `ai-agent-playbook@2.1.0` if your integration needs the previous response.
+
 ```sh
 npm install -g ai-agent-playbook
 aapb --version
@@ -31,7 +33,7 @@ aapb --version
 
 This installs the published CLI as both `aapb` and `ai-agent-playbook`. Your project files stay untouched. [Connecting an app via MCP](docs/mcp-permission-model.md) is optional.
 
-**[New in 2.1.0](docs/versions/2.1.0.md)** · Use `GUIDE.md` to choose where to save a record and see one match per file in terminal searches. Existing 2.0 projects need no migration. [Try the release in a separate folder](docs/demo.md).
+**[Install 2.2.0 from GitHub](docs/demo.md)** · The npm `latest` tag can differ from the GitHub release. For exactly 2.2.0, install the release archive in a separate folder. Existing 2.x projects need no migration.
 
 ## Set up a project
 
@@ -89,7 +91,7 @@ aapb records search --query "404" --path knowledge
 aapb records search --query "404" --scope working
 ```
 
-In 2.1, text output groups matches by file. Add `--view results` for individual lines. Check [warnings and remaining pages](docs/record-responses.md) before dropping the filter to widen the search.
+Since 2.1, text output groups matches by file. Add `--view results` for individual lines. Check [warnings and remaining pages](docs/record-responses.md) before dropping the filter to widen the search.
 
 Create an editable worklog. Open the file shown in the output and record what you actually tested.
 

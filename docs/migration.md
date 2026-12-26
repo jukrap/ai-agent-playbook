@@ -4,7 +4,7 @@
 
 **Start with a preview.** If your project already has CURRENT.md, you may be done after step 1. Applying a migration is a separate decision from [updating the CLI, old skills or MCP](lifecycle.md).
 
-**Using 2.0 already?** [2.1.0](versions/2.1.0.md) reads your records as they are. To add a missing GUIDE.md, [preview setup](lifecycle.md#keep-using-a-20-project). Migration leaves that file alone.
+**Using 2.0 already?** [2.2.0](versions/2.2.0.md) reads your records as they are. To add a missing GUIDE.md, [preview setup](lifecycle.md#keep-using-a-20-project). Migration leaves that file alone.
 
 ## 1. Find out what would change
 

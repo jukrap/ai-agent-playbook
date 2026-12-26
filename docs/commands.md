@@ -19,7 +19,7 @@ npm install -g ai-agent-playbook
 aapb --version
 ```
 
-This guide covers 2.1. If the command prints 2.0.x, see [version history](versions/README.md) before trying GUIDE.md or file summaries. See the [quick start](quick-start.md) for a practice project or [upgrades](lifecycle.md) if you still use 1.x. From a source checkout, replace `aapb` with `node bin/aapb.mjs` and specify the project path.
+These CLI commands work in 2.1 and 2.2.0. If the command prints 2.0.x, see [version history](versions/README.md) before trying GUIDE.md or file summaries. See the [quick start](quick-start.md) for a practice project or [upgrades](lifecycle.md) if you still use 1.x. From a source checkout, replace `aapb` with `node bin/aapb.mjs` and specify the project path.
 
 ## Create project records with bootstrap
 
@@ -135,7 +135,7 @@ aapb records search --query "CSV" --path archive
 - For history, use the second command to search the selected worklog folder. For an unknown location, try `--scope working` across CURRENT.md, knowledge and worklogs.
 - For plans, notes, reports or older records, use their actual path in place of `archive`. Omit both scope and path to search all eligible text records. For CSV files, images and archives, follow worklog links or check the folder directly.
 
-**Plain text groups matches by file** (`--view files`). Each entry shows the first matching line and a count if more than one line matches. Use `--view results` to see individual lines. JSON and MCP default to `results`. To keep the file view when adding `--json`, specify it explicitly.
+**Plain text groups matches by file** (`--view files`). Each entry shows the first matching line and a count if more than one line matches. Use `--view results` to see individual lines. CLI JSON defaults to `results`. To keep the file view when adding `--json`, specify `--view files` explicitly.
 
 ```sh
 aapb records search --query "CSV" --scope working --view results
@@ -262,6 +262,8 @@ For member-local records, repeat `--record-source repo:<id>` on every operation.
 ## Optional MCP
 
 Follow [MCP setup](mcp-permission-model.md) to install AAPB, the SDK and Zod in one tools folder. Point your app at that installation. It can then call `aapb_status`, `aapb_read`, `aapb_search` and `aapb_validate` over stdio. The server binds to one project at startup and does not accept `--json`.
+
+[AAPB 2.2.0](versions/2.2.0.md) keeps the `aapb mcp` command. Search now returns one item per file by default and completed scans include fewer statistics. If your client needs one item per matching line, send `"view":"results"` explicitly. CLI JSON still defaults to matching lines.
 
 ## Read the syntax and choose the project
 

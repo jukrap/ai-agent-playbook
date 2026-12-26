@@ -230,7 +230,15 @@ export async function playbookRead({ target, path: recordPath = 'CURRENT.md', st
   if (end === start && start < rangeEnd) throw pagingError('aapb.page-budget-too-small', 'The read budget cannot hold the next Unicode character. Increase maxChars.');
   return resultAt(end);
 }
-export async function playbookSearch({ target, query, maxResults, maxChars, cursor, view = 'results', recordSource = undefined, path: searchPath = undefined, repo = undefined, month = undefined, kind = undefined, scope = undefined }) {
+
+function addMatchLocation(summary, line) {
+  // The first location is summary.line. Keep three more at the front and four at the end.
+  const more = summary.moreLines ??= [];
+  if (more.length === 7) more.splice(3, 1);
+  more.push(line);
+}
+
+export async function playbookSearch({ target, query, maxResults, maxChars, cursor, channel = 'cli', view = channel === 'mcp' ? 'files' : 'results', recordSource = undefined, path: searchPath = undefined, repo = undefined, month = undefined, kind = undefined, scope = undefined }) {
   if (typeof query !== 'string' || !query.trim() || query.length > 1000) throw new Error('Search requires a non-empty literal query of at most 1000 characters.');
   if (!['results', 'files', 'warnings'].includes(view)) throw new Error('Search view must be results, files or warnings.');
   if (scope !== undefined && scope !== 'working') throw new Error('Search scope must be working when supplied.');
@@ -253,11 +261,16 @@ export async function playbookSearch({ target, query, maxResults, maxChars, curs
       if (matchCount === MAX_MATCHES) { matchLimit = true; break outer; }
       matchCount++;
       if (view === 'warnings') continue;
-      if (summary) { summary.matchCount++; continue; }
+      if (summary) {
+        summary.matchCount++;
+        if (channel === 'mcp') addMatchLocation(summary, i + 1);
+        continue;
+      }
       const start = textBoundary(lines[i], Math.max(0, match - 160));
       const end = textBoundary(lines[i], Math.min(lines[i].length, start + Math.max(500, query.length + 160)));
-      const result = { path: relative, line: i + 1, column: match + 1, text: lines[i].slice(start, end), excerptStartColumn: start + 1,
-        excerptTruncated: start > 0 || end < lines[i].length };
+      const excerptTruncated = start > 0 || end < lines[i].length;
+      const result = { path: relative, line: i + 1, column: match + 1, text: lines[i].slice(start, end),
+        ...(channel !== 'mcp' || excerptTruncated ? { excerptStartColumn: start + 1, excerptTruncated } : {}) };
       if (view === 'files') summary = { ...result, matchCount: 1 };
       results.push(summary ?? result);
     }

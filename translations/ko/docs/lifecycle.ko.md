@@ -29,7 +29,7 @@ npm install -g ai-agent-playbook@2
 aapb --version
 ```
 
-전역 명령을 교체하지 않고 [2.1.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0)을 시험하려면 [별도 폴더에서 실습](demo.ko.md)하세요.
+전역 명령을 교체하지 않고 [2.2.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0)을 시험하려면 [별도 폴더에서 실습](demo.ko.md)하세요.
 
 ### 지금 어느 파일이 실행되나요?
 
@@ -59,15 +59,17 @@ npm prefix -g
 aapb bootstrap --interactive
 ```
 
-**빠른 설정**을 고르면 CURRENT.md와 관리 파일 두 개가 생깁니다. 2.1에서는 GUIDE.md도 만듭니다. AGENTS.md는 그대로 둡니다. Git 저장소 안에서는 이 컴퓨터의 제외 목록에 기록 폴더를 추가하고, 저장소 밖에서는 이 단계를 건너뜁니다.
+**빠른 설정**을 고르면 CURRENT.md와 관리 파일 두 개가 생깁니다. 2.1부터는 GUIDE.md도 만듭니다. AGENTS.md는 그대로 둡니다. Git 저장소 안에서는 이 컴퓨터의 제외 목록에 기록 폴더를 추가하고, 저장소 밖에서는 이 단계를 건너뜁니다.
 
 Git 제외 규칙이나 AGENTS.md 연결 여부를 고르려면 **한 프로젝트 직접 설정**을 선택하세요. 적용 전에 변경할 파일을 확인하고, 적용 후에는 `aapb records read`로 첫 문서를 읽어 보세요. [첫 10분 실습](quick-start.ko.md)에서 기록을 남기고 이어서 작업하는 과정을 따라 할 수 있습니다.
 
 ## 기존 2.0 프로젝트 이어 쓰기
 
-CLI를 업데이트해도 기존 기록은 그대로 남아 바로 검색할 수 있습니다. 2.1에서는 일반 텍스트 검색의 기본값이 `--view files`입니다. 스크립트에서 줄별 결과를 읽는다면 `--view results`를 붙이세요. JSON과 MCP의 기본값은 계속 `results`입니다.
+CLI를 업데이트해도 기존 기록은 그대로 남아 바로 검색할 수 있습니다. 2.1부터 일반 텍스트 검색의 기본값은 `--view files`입니다. CLI JSON의 기본값은 계속 `results`입니다. 두 형식 모두 줄별 결과가 필요하면 `--view results`를 붙이세요.
 
-**GUIDE.md가 필요하다면** 프로젝트나 공용 작업 공간의 최상위 폴더에서 2.1 CLI로 변경 내용을 미리 보세요. [실습 폴더](demo.ko.md)에서는 실습용 명령에 대상 프로젝트 경로를 넣으세요.
+**MCP 서버는 별도로 확인하세요.** [2.2.0](versions/2.2.0.ko.md)에서 MCP 기본 검색 단위가 줄에서 파일로 바뀌고 일부 응답 필드가 생략됩니다. 기존 형식이 필요한 연동 프로그램은 서버를 `ai-agent-playbook@2.1.0`으로 고정하세요.
+
+**GUIDE.md가 필요하다면** 프로젝트나 공용 작업 공간의 최상위 폴더에서 2.1 이상의 CLI로 변경 내용을 미리 보세요. [실습 폴더](demo.ko.md)에서는 실습용 명령에 대상 프로젝트 경로를 넣으세요.
 
 ```sh
 aapb --version
@@ -75,7 +77,7 @@ aapb records status --json
 aapb bootstrap --dry-run --json
 ```
 
-대상 경로와 변경할 파일(`operations`), 보존할 파일(`preserved`), 경고(`warnings`)를 확인하세요. 기존 CURRENT.md와 GUIDE.md는 그대로 둡니다. 2.1에서는 설정 화면에서 기록 구성을 묻지 않습니다. 기존 설정이 `standard`이거나 `--records standard`를 지정하면 작업 일지와 지식 문서 폴더의 README도 없는 것만 추가합니다. 검토한 대로 적용하려면 아래 명령을 따로 실행하세요.
+대상 경로와 변경할 파일(`operations`), 보존할 파일(`preserved`), 경고(`warnings`)를 확인하세요. 기존 CURRENT.md와 GUIDE.md는 그대로 둡니다. 2.1부터는 설정 화면에서 기록 구성을 묻지 않습니다. 기존 설정이 `standard`이거나 `--records standard`를 지정하면 작업 일지와 지식 문서 폴더의 README도 없는 것만 추가합니다. 검토한 대로 적용하려면 아래 명령을 따로 실행하세요.
 
 ```sh
 aapb bootstrap --json

@@ -26,6 +26,12 @@ aapb worklog new --title "CSV 내보내기 확인" --topic csv-export --date 202
 - 새 일지는 `YYYY-MM/` 하위 폴더에 생깁니다. 일지 위치는 `manifest.json`의 `recordPaths.worklogs`를 우선합니다. 설정이 없으면 기존 `workflows/worklogs/`를 쓰고, 이 폴더도 없으면 `worklogs/`를 씁니다. 설정한 경로가 안전하지 않으면 생성을 중단합니다. 각자 일지를 만들어도 파일명이 겹치지 않습니다.
 - `--date`는 일지를 분류할 날짜입니다. 실제 생성 시각은 `createdAt`에 남습니다. `--lang`을 생략하면 프로젝트 설정을 따르고, 언어 설정이 없으면 영어를 사용합니다.
 
+### 여러 사람이나 에이전트가 동시에 작업할 때
+
+Git에서 제외한 기록은 새 작업 트리(worktree)에 복사되지 않습니다. 각자 어떤 CURRENT.md를 읽을 수 있는지 확인하세요. [MCP로 연결했다면](mcp-permission-model.ko.md#실제-로딩과-호출-확인하기) 서버가 읽는 파일도 대조하세요. 해당 작업에 필요한 결정과 완료 조건만 공유하세요. 작업 트리에만 있는 일지는 그 작업 트리를 지우기 전에 요약해 전달하세요.
+
+변경마다 시험한 커밋과 미커밋 변경, 실행한 검사, 실패하거나 건너뛴 항목을 남기세요. 관련 코드와 시험 환경이 그대로일 때만 통과 결과를 재사용하세요. 병합 후에는 변경 사항이 함께 동작하는지 확인하고, 한 사람이나 에이전트가 결과를 모아 CURRENT.md를 갱신하세요.
+
 ## 다음에도 필요한 규칙 남기기
 
 먼저 CURRENT.md의 관련 링크를 따라가세요. 링크가 없거나 오래됐다면 새 문서를 만들기 전에 지식 폴더 전체에서 같은 주제를 검색하세요.
@@ -63,7 +69,7 @@ aapb records search --query "CSV" --kind worklog --month 2026-09
 
 첫 명령은 일지 머리말에서 주제를 찾고, 둘째 명령은 본문에서 단어를 찾습니다. 예전 일지에 주제 정보가 없으면 본문을 검색하세요. `--kind`에는 `current`, `knowledge`, `other`도 지정할 수 있습니다.
 
-텍스트 출력에서는 파일마다 처음 일치한 행을 보여 주고 여러 행이 일치하면 행 수도 표시합니다(`--view files`). 이 예시에서는 제목보다 앞에 있는 주석의 `csv-export`가 검색어 `CSV`와 먼저 일치할 수 있습니다. 다른 행도 보려면 경로를 좁히고 `--view results`로 새로 검색하세요. JSON과 MCP 검색의 기본값은 `results`입니다.
+텍스트 출력에서는 파일마다 처음 일치한 줄을 보여 주고 여러 줄이 일치하면 줄 수도 표시합니다(`--view files`). 이 예시에서는 제목보다 앞에 있는 주석의 `csv-export`가 검색어 `CSV`와 먼저 일치할 수 있습니다. 다른 줄도 보려면 경로를 좁히고 `--view results`로 새로 검색하세요. CLI JSON과 2.1 MCP 서버의 기본값은 `results`, [2.2.0 MCP 서버](record-responses.ko.md#mcp-경량-응답)의 기본값은 `files`입니다.
 
 ```sh
 aapb records search --query "CSV" --path knowledge/csv-export.md --view results

@@ -13,10 +13,10 @@ mkdir aapb-lab
 cd aapb-lab
 ```
 
-Download `ai-agent-playbook-2.1.0.tgz` and `SHA256SUMS.txt` from the [2.1.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0) into this folder. Check the SHA-256 of the archive against the list before installing.
+Download `ai-agent-playbook-2.2.0.tgz` and `SHA256SUMS.txt` from the [2.2.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0) into this folder. Check the SHA-256 of the archive against the list before installing.
 
 ```sh
-npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.1.0.tgz
+npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.2.0.tgz
 ```
 
 **Check the local command.** It should print the version you chose. Keep this path throughout the exercise. Typing `aapb` alone could run your global CLI.
@@ -51,7 +51,7 @@ node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate project --json
 
 The search should find CURRENT.md. The preview should show `"mode": "current"` with empty `operations` and `conflicts`. No conversion is needed.
 
-**In 2.1.0**, look for GUIDE.md next to CURRENT.md. Quick setup creates no empty folders. The CSV example gives one file above and two matching lines below.
+**In 2.2.0**, look for GUIDE.md next to CURRENT.md. Quick setup creates no empty folders. The CSV example gives one file above and two matching lines below.
 
 ```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records search project --query "CSV" --scope working --view results

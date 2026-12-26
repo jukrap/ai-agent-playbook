@@ -2,11 +2,11 @@
 
 [Documentation](README.md) · [Version history](versions/README.md) · [Korean](../translations/ko/docs/benchmarks.ko.md)
 
-AAPB 2.0 reduced the size of the npm package. Version 2.1 changed how projects organize records and how the CLI displays search results. Version 2.2 brought file grouping to MCP. In 12 synthetic searches, the target document appeared on the first page 11 times with the 2.2 release candidate, up from 5 with 2.1. It ranked first just 3 times in both versions.
+[2.0](#handoff) tested whether agents could resume work from files. [2.1](#cli-search) and [2.2](#mcp-search) changed how the CLI and MCP display matches. [2.3](#migration-checks) tested whether projects could migrate and roll back across versions.
 
-These are historical development tests. The tables distinguish package metadata, estimates of tool output and token counts reported by model sessions. The experiments used different tasks and baselines. Compare values within each table.
+The search tests measured how soon a known file appeared. The [model sessions](#model-usage) measured what the agent actually consumed. A shorter response didn't always lead to a faster answer.
 
-## 2.0 · Package size
+## Package size by release
 
 | Release | Files | Unpacked bytes | Bundled skills |
 | --- | ---: | ---: | ---: |
@@ -14,6 +14,7 @@ These are historical development tests. The tables distinguish package metadata,
 | 2.0.0 | 89 | 870,692 | 0 |
 | 2.1.0 | 93 | 909,103 | 0 |
 | 2.2.0 | 95 | 935,206 | 0 |
+| 2.3.0 | 105 | 991,874 | 0 |
 
 From 1.3.0 to 2.0.0, the number of files dropped by 84.7% and the unpacked size by 75.2%. [Version 2.0](versions/2.0.0.md) removed the bundled skills and optional AST engine. The core CLI runs without third-party runtime packages. MCP uses separate peer dependencies.
 
@@ -24,21 +25,48 @@ npm view ai-agent-playbook@1.3.0 dist.fileCount dist.unpackedSize
 npm view ai-agent-playbook@2.0.0 dist.fileCount dist.unpackedSize
 npm view ai-agent-playbook@2.1.0 dist.fileCount dist.unpackedSize
 npm view ai-agent-playbook@2.2.0 dist.fileCount dist.unpackedSize
+npm view ai-agent-playbook@2.3.0 dist.fileCount dist.unpackedSize
 ```
+
+From 2.2.0 to 2.3.0, the unpacked package grew by 56,668 bytes (6.1%). Markdown accounted for 87.5% of that increase.
+
+| Package contents | 2.2.0 | 2.3.0 |
+| --- | ---: | ---: |
+| npm archive | 575,905 bytes | 591,620 bytes |
+| Markdown | 74 files · 322,973 bytes | 84 files · 372,580 bytes |
+| JavaScript | 17 files · 193,481 bytes | 17 files · 200,542 bytes |
+| Other | 4 files · 418,752 bytes | 4 files · 418,752 bytes |
+
+Run `npm pack ai-agent-playbook@2.3.0 --dry-run --json` to inspect the file list. Individual file sizes are unpacked bytes.
+
+<a name="handoff"></a>
 
 ## 2.0 · Resuming work from files
 
 Before developing 2.0, we gave six agents copies of the same fictional project and scored their work against predefined criteria. Each agent completed six tasks in one session, with two agents per configuration. Some tasks required the agent to use MCP when available.
 
-| Tools available | Tasks passed | Mean tool output per session, characters |
-| --- | ---: | ---: |
-| File listing, reading, text search and editing | 12/12 | 6,223 |
-| File tools and MCP | 12/12 | 9,592 |
-| File tools, MCP and the project notes skill | 12/12 | 14,168 |
+| Tools available | Tasks passed | Mean tool output per session | Mean task time per session |
+| --- | ---: | ---: | ---: |
+| File listing, reading, text search and editing | 12/12 | 6,223 characters | 29.2 s |
+| File tools and MCP | 12/12 | 9,592 characters | 26.0 s |
+| The same tools plus the text of the project notes skill | 12/12 | 14,168 characters | 26.9 s |
 
-All three groups could use the same project records. The 12 scores per group came from two sessions, so they aren't 12 independent runs.
+The file-only sessions returned the least text and took the longest. Two sessions per configuration are too few to rank the tools by speed.
 
-In a separate handoff test, each of four project copies went through three edits and a read-only question. Each step started in a fresh chat. We varied whether the instructions named the record location and when to update it, and whether MCP was available. All four configurations updated the records after each edit and left them unchanged for the final question. We ran each sequence once. We didn't test a project without records.
+### Do you have to ask for an update every time?
+
+Each of four project copies went through three edits and a read-only question. Each step started in a fresh chat. The user never asked the agent to save notes. We varied whether the project instructions specified where and when to update records and whether MCP was available.
+
+| Record instructions | MCP available | Updates after edits | Files changed on the final question | MCP calls |
+| --- | --- | ---: | ---: | ---: |
+| No | No | 3/3 | 0 | 0 |
+| Yes | No | 3/3 | 0 | 0 |
+| No | Yes | 3/3 | 0 | 23 |
+| Yes | Yes | 3/3 | 0 | 4 |
+
+All four final answers distinguished the adopted policy from a check that still needed to run. We ran each sequence once. All copies had existing records. Agents saw the root listing and project instructions at the start, and the host's general instructions remained in effect.
+
+AAPB doesn't save transcripts or update files in the background. To make record keeping a regular part of the agent's work, put the location and update policy in its [project instructions](../templates/agents/README.md).
 
 ## 2.1 · Where agents saved records
 
@@ -53,6 +81,8 @@ We compared four directory layouts. Each layout got three independent tasks cove
 
 B used the fewest uncached input tokens. D matched C's location score with fewer calls. We chose [layout C](structured-playbook-layout.md) because it placed all nine items correctly while leaving maintainers one guide to update. Instructions also varied between layouts, so the results reflect more than directory count.
 
+<a name="cli-search"></a>
+
 ## 2.1 · CLI search
 
 We ran the same 12 synthetic tasks twice, first across all records and then with a path restriction. Each task had a target path chosen in advance. We counted the text returned through the page containing that path.
@@ -63,7 +93,15 @@ We ran the same 12 synthetic tasks twice, first across all records and then with
 | CLI text, restricted path | 7,454 | 1,184 |
 | Default MCP response, all records | 12,892 | 13,092 |
 
-Plain CLI output fell by 88.0% for unrestricted searches. This comparison includes all changes since 1.3.0. The default MCP response still listed matching lines in both releases. Its size increased slightly.
+Plain CLI output fell by 88.0% for unrestricted searches. First-page hits rose from 5 to 11 out of 12, and calls including pagination fell from 19 to 13. This comparison includes all changes since 1.3.0.
+
+MCP already supported `view: "files"` in 2.1.0. In these 12 tasks, that option returned an estimated 6,061 tokens, compared with 13,092 for the default line view. File grouping became the default in 2.2.0.
+
+### Did the search finish with thousands of images present?
+
+In a separate test we added 2,001 empty PNG files and ran 12 unrestricted searches in line view. The 2.0 build reported `scan.complete` for 0 of 12 searches and the 2.1 candidate for all 12. Scan completion tells you how far the search ran. You still need to check whether it found the target.
+
+<a name="mcp-search"></a>
 
 ## 2.2 · MCP search
 
@@ -77,7 +115,16 @@ We compared the 2.1.0 package with a packed 2.2.0 release candidate over stdio. 
 | Additional page requests | 7 | 1 |
 | Estimated response tokens | 13,089 | 4,388 |
 
-The candidate needed 31.6% fewer calls and returned an estimated 66.5% fewer tokens. With a path restriction, first-page hits changed from 11/12 to 12/12, calls from 13 to 12, and estimated tokens from 4,994 to 2,784. The 2.1.0 baseline here came from a separate run of the harness.
+Unrestricted searches took 31.6% fewer calls and returned an estimated 66.5% fewer tokens. Providing the path in advance helped both versions surface the target.
+
+| Path restricted, same 12 tasks | 2.1.0 | 2.2.0 candidate |
+| --- | ---: | ---: |
+| Target ranked first | 9/12 | 9/12 |
+| Target on the first page | 11/12 | 12/12 |
+| Calls including additional pages | 13 | 12 |
+| Estimated response tokens | 4,994 | 2,784 |
+
+Serializing all four tool definitions once took an estimated 1,029 tokens in 2.1.0 and 938 in the candidate. We didn't measure how often a host sends those definitions to the model. We measured the 2.1.0 baseline separately for the CLI and MCP comparisons.
 
 A first-page hit means the path was visible. The agent still needs to check the source. A file summary lists up to eight matching positions, so the middle of a long record may be missing. [How to retrieve the remaining lines](versions/2.2.0.md)
 
@@ -91,6 +138,35 @@ aapb records search --path knowledge --query sample42 --max-results 2 --view fil
 ```
 
 The first command shows two lines from `a.md`. The second shows both files. The same views are available in [MCP](mcp-permission-model.md).
+
+<a name="migration-checks"></a>
+
+## 2.3 · Migration and recovery
+
+### Can the previous CLI undo a migration?
+
+All 12 combinations of the two published releases restored the original files byte for byte. The recovery file remained available after rollback.
+
+| Migrated with | Rolled back with | Draft entry point | Layout metadata |
+| --- | --- | ---: | ---: |
+| 2.2.0 | 2.3.0 | 3/3 | 3/3 |
+| 2.3.0 | 2.2.0 | 3/3 | 3/3 |
+
+We tested all three supported record directory names in each direction. One scenario created a draft `CURRENT.md` alongside `START_HERE.md`. The other converted a managed `structured` layout to `minimal`. We switched CLI versions in the same project. The results don't establish that a backup can move between projects or overwrite subsequent edits.
+
+### What changed on copies of existing records?
+
+Before release, we tested the 2.3 candidate on five record directories copied from different projects. Two migrations each updated two managed files and created a recovery file. Two copies were already compatible. The fifth lacked proof of ownership in its installation metadata, so the CLI refused to write.
+
+Repeating the two migrations made no further changes. We edited a managed file in each copy and verified that rollback stopped and preserved the edit. After we reversed the test edits, both rollbacks restored the originals. Copying only the record directory can break links to other project files. Compare [validation results](migration.md) before and after migration **on the same copy**.
+
+### Release checks
+
+- All 227 tests passed on Windows with Node.js 22. We reran 41 of those tests in a fresh installation using the lockfile.
+- [Release CI](https://github.com/jukrap/ai-agent-playbook/actions/runs/51930299637) passed on Windows with Node.js 22 and on Ubuntu with Node.js 18, 22 and 26.
+- We compared the 2.2.0 and 2.3.0 npm releases on the same fixture. Seven CLI cases and eight MCP calls covered status, reads, search, pagination and validation. The tested responses and MCP tool definitions matched. See the [2.3.0 guide](versions/2.3.0.md) for the new diagnostics.
+
+These checks covered compatibility and preservation of existing records. We didn't measure model usage or answer accuracy for 2.3.0.
 
 ## Model usage
 
@@ -107,13 +183,18 @@ In two paired tasks we supplied the CLI output to the model. It didn't choose th
 
 Uncached input fell from 10,887 to 7,970 on one task and rose from 6,083 to 7,978 on the other. Rerunning one baseline task changed total input by 2,978 tokens, more than the 1,022-token difference across the original two pairs.
 
+We excluded one session that stopped at an approval request. In the baseline rerun, cached input fell from 7,424 tokens to zero.
+
 ### Agent-directed MCP calls
 
 During 2.2 development, the agent chose how to search and read through MCP. Direct file access wasn't a competing option in this test. Across the initial three pairs, uncached input changed from 30,533 to 30,205. We then revised the tool descriptions and shortened some responses in the candidate before repeating two tasks.
 
 | Two-task comparison | 2.1 baseline | Revised candidate |
 | --- | ---: | ---: |
+| Input tokens | 166,268 | 145,944 |
+| Cached input | 145,110 | 126,626 |
 | Uncached input tokens | 21,158 | 19,318 |
+| Output tokens | 622 | 542 |
 | MCP calls | 9 | 9 |
 | Elapsed time | 41.5 s | 44.6 s |
 
@@ -124,4 +205,4 @@ One task accounted for 1,835 of the 1,840 fewer tokens. Both tasks took longer. 
 - The main tests ran on Windows with Node.js 22.22.3 and PowerShell 7.7. The layout retest and CLI session comparison used GPT-6.3 Astra at high reasoning effort.
 - Output estimates use `o200k_base`. For MCP, we counted one serialized JSON result per page, excluding the duplicate representation and transport overhead.
 - Uncached input equals reported input minus cached input. The session tables exclude experiment coordination. They don't measure subscription usage, credits or prices.
-- These summaries cover synthetic workloads. The original sessions and fixtures aren't distributed with the package. To evaluate a change on your project, fix the starting records and target paths, then compare retrieval, the final answer and the time to complete the task separately.
+- Search and model usage tests used synthetic tasks. Migration checks also used copies of existing project records. The original sessions and fixtures aren't distributed with the package. To evaluate a change on your project, fix the starting records and target paths, then compare retrieval, the final answer and the time to complete the task separately.

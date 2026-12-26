@@ -1,88 +1,96 @@
-# Write a worklog or a decision
+<a name="write-a-worklog-or-a-decision"></a>
+
+# Write a worklog or decision
 
 [All guides](README.md) · [Korean](../translations/ko/docs/durable-records.ko.md)
 
-The API returned three orders, but the CSV download was empty. What should the next session know?
+Save test results and other evidence first, then update the handoff in `CURRENT.md`. Write a separate decision when its rationale or constraints will matter for future changes.
 
-| File | Question | Example |
-| --- | --- | --- |
-| `CURRENT.md` | Where should I start? | Compare the browser download with the API response. |
-| Worklog | What did we try? | The same filter returned three rows from the API. We haven't inspected the downloaded bytes. |
-| Knowledge | Which rule still applies? | Keep the original column names and row order. |
+| Record | Include |
+| --- | --- |
+| `CURRENT.md` | Current goal, constraints, verified state and next action, with links to evidence |
+| Worklog | Request, tested revision and local changes, checks and results, and work still outstanding |
+| Knowledge document | The rule or decision, its scope, status and evidence |
 
-For a small change, updating CURRENT.md may be enough. Keep private notes and source material in their [existing locations](structured-playbook-layout.md). A Git ignore rule won't back them up.
+For a small change, an update to `CURRENT.md` may be enough. Keep source materials in their [existing locations](structured-playbook-layout.md). Back up private files separately, including Git-ignored files.
 
 ## Save the evidence
 
-Run this in a project that already has records. Both minimal and standard layouts work. Use a practice folder for the sample date, or omit `--date` to file today's work in UTC.
+From a project with records, create a worklog draft. Both `minimal` and `standard` layouts are supported. The date below is for practice. Omit `--date` to file the log under the current UTC date.
 
 ```sh
-aapb worklog new --title "CSV export check" --topic csv-export --date 2026-09-01 --lang en --json
+aapb worklog new --title "Session expiry check" --topic session-expiry --date 2026-09-01 --lang en --json
 ```
 
-Open the returned `path` inside the records folder. Replace the prompts with the exact request, what you observed and what remains untested. AAPB creates a draft. It cannot infer test results from the chat.
+Open the returned `path` relative to the records folder. Replace the draft prompts with these details.
 
-- Add `--dry-run` to preview a draft. A preview doesn't reserve a filename. Use the path returned when `writes` is true.
-- New logs go in a `YYYY-MM/` subfolder. AAPB uses `recordPaths.worklogs` in `manifest.json` first. If unset, it uses an existing `workflows/worklogs/`, otherwise `worklogs/`. An unsafe setting stops creation. Each log gets a unique name so parallel writers can save separate evidence.
-- `--date` sets the filing date. The `createdAt` field records when you created the file. Without `--lang` the template uses the manifest language, falling back to English.
+1. Record the request or acceptance criteria and the revision tested, including uncommitted changes that affect the result.
+2. List each check you ran and its actual result. Include the inputs or environment needed to reproduce it. Link to supporting logs or artifacts where useful.
+3. Identify failed, skipped or untested checks. Record the next action and any unresolved decision.
+
+| Option or field | Behavior |
+| --- | --- |
+| `--dry-run` | Previews the draft. Use the path from the creation response with `"writes": true`, because a preview does not reserve its filename. |
+| `--date` | Sets the filing date and `YYYY-MM/` subfolder. `createdAt` records when the draft was created. |
+| `--lang` | Selects the template language. The default comes from the manifest, with English as the fallback. |
+
+AAPB uses `recordPaths.worklogs` in `manifest.json` first, then an existing `workflows/worklogs/`, then `worklogs/`. An unsafe configured path stops creation. AAPB generates a unique filename for each worklog so parallel writers can save their evidence separately.
 
 ### When several people or agents work in parallel
 
-Git leaves ignored notes behind when you create a new worktree. Check which CURRENT.md each reader can open, including through [MCP](mcp-permission-model.md#confirm-actual-loading-and-behavior). Share only the relevant decision and acceptance criteria. If a worker's notes are local, send a short summary before removing the worktree.
+A new Git worktree may lack ignored or other local records. Check which `CURRENT.md` each reader can open and, when using MCP, [verify the server's record location](mcp-permission-model.md#confirm-actual-loading-and-behavior). Share the relevant decisions and acceptance criteria. Summarize any evidence available only in a worktree before removing it.
 
-For each change, record the revision tested, any uncommitted edits, the checks run and what failed or was skipped. Reuse a passing result only if the relevant code and test environment still match. After merging, check how the changes work together. Have one person or agent update CURRENT.md with the combined result.
+Reuse earlier test results only while the relevant code and test environment match. Verify the combined changes after merging and have one person or agent update `CURRENT.md` with the combined result.
 
 ## Save a rule you expect to reuse
 
-Follow the relevant links from CURRENT.md first. If a link is missing or stale, check the entire knowledge folder before creating another topic.
+Follow the relevant links in `CURRENT.md`. If the links are missing or stale, search `knowledge/` before creating a document.
 
 ```sh
-aapb records search --query "CSV" --path knowledge
+aapb records search --query "session-expiry" --path knowledge
 ```
 
-A retired decision in `knowledge/decisions/` may point to an adopted rule in `knowledge/csv-export.md`. Check status, replacement links, dated evidence and the code. Neither the folder name nor the newest timestamp establishes which rule applies.
+Check each decision's status, replacement links and dated evidence against the implementation. An old decision under `knowledge/decisions/` can point to the current rule elsewhere in `knowledge/`.
 
-If no rule covers this topic, create a draft.
+If no document covers the rule, create a draft.
 
 ```sh
-aapb knowledge new --title "CSV export rules" --topic csv-export --lang en --json
+aapb knowledge new --title "Session expiry rules" --topic session-expiry --lang en --json
 ```
 
-`knowledge new` writes directly under `knowledge/`. The filename comes from `--topic` or, if omitted, the title. Creation and preview both stop at an existing file. Edit that file to update the rule.
+The command writes directly under `knowledge/` and derives the filename from `--topic` or, if omitted, the title. Preview and creation stop if the file already exists. Edit the existing document in that case.
 
-Record who or what the rule applies to, its source, when it was confirmed and any behavior that still disagrees with it. Link to the worklog. When a proposal is adopted, mark its status and link any decision it replaces. Mark the old decision as retired and link back to the new one. Preserve the `aapb-record` comment at the top so topic and repository filters keep working. Older notes can stay as they are.
+Record the scope, source, date verified and any behavior that still disagrees with the rule. Link to the supporting worklog. When adopting a replacement, update the status on both documents and link them to each other. Preserve the leading `aapb-record` comment so topic and repository filters keep working. Older records can remain as written.
 
 ## Update the handoff last
 
-Reread CURRENT.md before saving. Keep edits from other people. One writer can now summarize the result and link the rule.
-
-> The API returned three orders. Download the CSV with the same filter and compare its columns with the `[export rules](knowledge/csv-export.md)`.
-
-If two sources disagree, record the observation and leave the decision open. For a question alone, leave the files unchanged unless asked to document the answer.
+Reread `CURRENT.md` before saving and preserve other edits. Have one writer summarize the verified result, link the supporting evidence or decision and give the next person a concrete action. If sources disagree, record the observation and leave the decision open. Leave the records unchanged when answering a question unless asked to document the answer.
 
 ## Find the evidence later
 
 ```sh
-aapb worklog list --topic csv-export --month 2026-09 --page-size 5 --json
-aapb records search --query "CSV" --kind worklog --month 2026-09
+aapb worklog list --topic session-expiry --month 2026-09 --page-size 5 --json
+aapb records search --query "session-expiry" --kind worklog --month 2026-09
 ```
 
-The first command checks worklog headers. The second searches the body. If an old log has no topic, try the text search. Search also accepts `current`, `knowledge` and `other` for `--kind`.
+`worklog list` matches topic information in worklog headers. Use text search for older logs without a topic. `records search` also accepts `current`, `knowledge` and `other` for `--kind`.
 
-Text output shows the first matching line per file and a count for multiple matches (`--view files`). In this example, `CSV` can match the topic `csv-export` in the opening comment before the title. To see the other lines, narrow the path and start a new search with `--view results`. CLI JSON and the 2.1 MCP server default to `results`. The [2.2.0 MCP server](record-responses.md#compact-mcp-responses) defaults to `files`.
+The default plain-text view (`--view files`) shows the first matching line and a count when several lines match. The `aapb-record` comment itself can match a query such as `session-expiry`. To see individual lines, narrow the path and start a new search with `--view results`.
 
 ```sh
-aapb records search --query "CSV" --path knowledge/csv-export.md --view results
+aapb records search --query "session-expiry" --path knowledge/session-expiry.md --view results
 ```
 
-| If you need… | Use |
+CLI JSON and the 2.1 MCP server default to `results`. The [2.2.0 MCP server](record-responses.md#compact-mcp-responses) defaults to `files`.
+
+| To find | Use |
 | --- | --- |
-| Current work when the location is unclear | `--scope working` for CURRENT.md, knowledge and the active worklogs |
+| Current work | `--scope working` for `CURRENT.md`, `knowledge/` and the active worklog folder |
 | A plan, source or report | `--path plans`, `--path references` or `--path artifacts/reports`. Use the actual path for custom folders. |
-| Files related to a registered member | `--repo web` to tag a new record or filter the current source |
-| The member's own records | `--record-source repo:web` to select that [record location](workspaces.md) |
-| More results | [Continue the page](record-responses.md) with the same source, query and filters |
+| Records related to a registered repository | `--repo web` to tag a new record or filter the selected source |
+| A registered repository's own records | `--record-source repo:web` to select its [record location](workspaces.md) |
+| More results | [Continue from the returned cursor](record-responses.md) with the same source, query and filters |
 
-The month filter uses the date at the start of the filename, then the nearest `YYYY-MM` folder, then `createdAt`. A file named `2026-08-31-review.md` counts as August even if it was written in September. Keep folders and dates consistent because other months can be skipped before the file is opened.
+The month filter uses the date at the start of the filename, then the nearest `YYYY-MM` parent folder, then `createdAt`. A file named `2026-08-31-review.md` counts as August even if it was written in September. Keep filename and folder dates consistent. The scan can skip other months before reading files.
 
-Worklog listing can inspect several historical log directories. A [working search](record-responses.md) uses one. If results are sparse, check filters, `scan.complete`, warnings and remaining pages. Start a broader search without `--scope working` or `--path` if needed.
+`worklog list` can inspect several worklog folders. [Working-scope search](record-responses.md) uses the active worklog folder. If results are missing, check filters, `scan.complete`, warnings and remaining pages. To search more broadly, start a new search without `--scope working` or `--path`.

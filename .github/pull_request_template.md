@@ -1,34 +1,38 @@
 ## Summary
 
-Explain the problem and the result for someone resuming a project.
+<!-- Describe the user-visible problem and what changes for someone resuming a project. -->
 
 ## Related issues
 
-Link the issues or decisions this change addresses.
+<!-- Link the issues or decisions this PR addresses. -->
 
 ## Changes
 
-Describe affected commands, records, templates and user-facing behavior.
+<!-- List affected commands, records, templates, and behavior. -->
 
 ## Migration and risks
 
-Identify files that may change, what remains untouched and how to recover. Mention affected older layouts or client settings where relevant.
+<!-- List affected files, what users can expect to keep, and how they can recover. Include older layouts or client settings if relevant. -->
 
 ## Verification
 
-List commands, results and remaining limits. Mark applicable checks only after they pass.
+<!-- Fill in the command or exercise and its observed result. Add failures and untested cases. Check each applicable item after it passes. -->
+
+| Command or exercise | Result |
+| --- | --- |
+| `<command>` | `<observed result>` |
 
 - [ ] Local checks and tests
 - [ ] English and Korean behavior and links reviewed
 - [ ] CI checks on supported platforms
 - [ ] Archive and isolated install checked for release-facing changes
-- [ ] Migration preview, apply and rollback tested on disposable records
+- [ ] Migration preview, apply, and rollback tested on disposable records
 - [ ] Core CLI without optional peers and read-only MCP with peers tested separately
 
 ## Rollback
 
-Explain how to revert the code and how to handle records already changed. Keep private files and local paths out of the PR.
+<!-- Describe how to revert the code and recover records already changed. Keep private files and local paths out of the PR. -->
 
 ## Screenshots or media
 
-Attach examples if they help reviewers.
+<!-- Attach examples if they help reviewers. -->

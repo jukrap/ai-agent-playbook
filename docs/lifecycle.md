@@ -1,20 +1,22 @@
-# Install, upgrade or remove AAPB
+<a name="install-upgrade-or-remove-aapb"></a>
+
+# Install, update or remove AAPB
 
 [All guides](README.md) · [Korean](../translations/ko/docs/lifecycle.ko.md)
 
-**Install the CLI once. Run `bootstrap` in each new project that needs records.** You can also start with just the [CURRENT.md template](../templates/project-playbook/CURRENT.md) and a text editor.
+The CLI can serve multiple projects. Run `bootstrap` in each new project that needs a record folder, or start with the [CURRENT.md template](../templates/project-playbook/CURRENT.md) in a text editor.
 
-| Goal | Where to start |
+| Task | Instructions |
 | --- | --- |
-| Use `aapb` from any folder | Install globally below |
-| Keep 1.x available while testing 2.x | [Install a separate copy](demo.md) |
-| Continue a 2.0 project | [Keep existing records and preview GUIDE.md](#keep-using-a-20-project) |
-| Convert older records | [Check the records before changing anything](migration.md) |
-| Let an app read records through four tools | [Connect MCP separately](mcp-permission-model.md) |
+| Run `aapb` from any folder | [Install globally](#install-or-update-the-global-cli) |
+| Test 2.x alongside an existing CLI | [Install in a separate folder](demo.md) |
+| Continue using 2.0 records | [Review setup and search behavior](#keep-using-a-20-project) |
+| Convert older records | [Preview migration](migration.md) |
+| Read records from an app | [Connect the four MCP tools](mcp-permission-model.md) |
 
 ## Install or update the global CLI
 
-Use Node.js 18 or later and npm. Check your [version history](versions/README.md) if you rely on an older command. Installing globally can replace 1.x in the same npm location.
+Use Node.js 18 or later and npm. A global install can replace 1.x at the same npm prefix. Check the [version history](versions/README.md) if you depend on earlier commands.
 
 ```sh
 npm install -g ai-agent-playbook
@@ -22,18 +24,20 @@ aapb --version
 ai-agent-playbook --version
 ```
 
-Both names should print the same version. The command follows npm’s `latest` tag. To update within 2.x, use this instead. Replace `@2` with `@2.0.0` to pin that release.
+Both executables should print the same version. An install without a version specifier uses npm's `latest` tag. To install within the 2.x series, run the following instead. Use `@2.0.0` in place of `@2` to pin that release.
 
 ```sh
 npm install -g ai-agent-playbook@2
 aapb --version
 ```
 
-To test [2.2.0](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0), use the [isolated package walkthrough](demo.md) without replacing your global CLI.
+The [2.2.0 package walkthrough](demo.md) uses a separate installation path.
 
-### Which copy am I running?
+<a name="which-copy-am-i-running"></a>
 
-If a command is missing or still shows 1.x, check `node --version` and `npm --version`. List the executable paths and compare them with the npm installation location.
+### Locate the executable
+
+If the shell cannot find a command or reports an unexpected version, check `node --version` and `npm --version`. List the executable paths and compare them with the global npm prefix.
 
 **PowerShell**
 
@@ -49,27 +53,32 @@ type -a aapb ai-agent-playbook
 npm prefix -g
 ```
 
-Your app may point to its own copy. If you're working from the source checkout, use `node bin/aapb.mjs --version` at its root. To inspect a different project, run `node bin/aapb.mjs records status "<project>" --json` with its actual path.
+An app may use a separate installation. From a source checkout, run `node bin/aapb.mjs --version` to check that copy. To read another project's status with the source copy, replace `<project>` with its actual path.
+
+```sh
+node bin/aapb.mjs records status "<project>" --json
+```
 
 ## Set up a new project
 
-Open a terminal **in the project folder**. Start the guided setup.
+Run the setup wizard from the project folder.
 
 ```sh
 aapb bootstrap --interactive
 ```
 
-Choose **Quick setup** for CURRENT.md, two management files and, since 2.1, GUIDE.md. This preserves AGENTS.md and uses a local Git exclusion inside a repository. Outside Git it skips exclusion.
+- **Quick setup** creates `CURRENT.md`, two CLI-managed files and, since 2.1, `GUIDE.md`. It preserves `AGENTS.md` and adds a local exclusion when the project is inside Git. Outside Git, it skips the exclusion.
+- **Customize one project** lets you select a Git exclusion or link `AGENTS.md` to the records.
 
-Choose **Customize one project** to select a Git rule or link AGENTS.md. Review the proposed files before applying. Check the result with `aapb records read`. The [first ten minutes](quick-start.md) walk through a complete example.
+Review the proposed files before applying. Run `aapb records read` to verify the handoff opens. See [Quick start](quick-start.md) for the full setup and handoff procedure.
 
 ## Keep using a 2.0 project
 
-Updating the CLI leaves your records in place. From 2.1, plain-text searches default to `--view files`. CLI JSON still defaults to `results`. Use `--view results` for individual lines in either format.
+Your existing records remain available after a CLI update. Since 2.1, plain-text search defaults to `files`. CLI JSON defaults to `results`. Use `--view results` in either format for individual matching lines.
 
-**Check your MCP server separately.** [AAPB 2.2.0](versions/2.2.0.md) changes the MCP default from lines to files and omits some response fields. Pin the server to `ai-agent-playbook@2.1.0` if an integration requires the old response.
+Check the MCP server separately. [AAPB 2.2.0](versions/2.2.0.md) defaults to file summaries and omits some response fields. Pin the server to `ai-agent-playbook@2.1.0` if your integration requires the earlier response.
 
-**Want GUIDE.md?** With the CLI from 2.1 or later, preview setup in the project or shared workspace root. In the [lab](demo.md), use the local executable and pass the project path.
+To add a missing `GUIDE.md`, run the following from the project or shared workspace root with AAPB 2.1 or later. In the [lab](demo.md), use the separate executable with the project path.
 
 ```sh
 aapb --version
@@ -77,7 +86,9 @@ aapb records status --json
 aapb bootstrap --dry-run --json
 ```
 
-Check the target, `operations`, `preserved` and `warnings`. Setup keeps your existing CURRENT.md and GUIDE.md. Since 2.1, the wizard skips the layout question. A saved `standard` setting or explicit `--records standard` also adds any missing worklog and knowledge READMEs. To apply the reviewed plan, run this separately.
+Check the target, `operations`, `preserved` and `warnings`. Setup preserves existing `CURRENT.md` and `GUIDE.md`. The wizard skips the layout question in 2.1 and later. A saved `standard` layout or an explicit `--records standard` also adds missing worklog and knowledge READMEs.
+
+Apply the reviewed plan and validate the result. If you supplied options during the preview, repeat them here, omitting `--dry-run`.
 
 ```sh
 aapb bootstrap --json
@@ -86,16 +97,16 @@ aapb records validate --json
 
 ## Switch from 1.x
 
-**Before replacing 1.x**, keep the old executable and a complete backup of your records. Check each part of your setup separately.
+Before replacing the CLI, retain the 1.x executable and back up the complete records folder.
 
-| Part | What to check |
+| Component | Migration step |
 | --- | --- |
-| Records | [Rehearse migration and rollback](migration.md) on a copy. If CURRENT.md already works, you can often skip setup entirely. |
-| Scripts and hooks | Look for retired skill management, Forge, AST search and writing checks in AGENTS.md, hooks and scheduled tasks. |
-| Installed skills | 2.x leaves them in place. Follow the [1.3.0 guide](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/docs/lifecycle.md) to inspect or remove them. |
-| MCP | Back up the registration. Install [the SDK and Zod](mcp-permission-model.md) alongside 2.x. Point the app at that executable, drop `--with-ast` and remove `aapb_ast_search` from the allowlist. Restart the connection and verify the four tools against the right project. |
+| Project records | [Rehearse migration and rollback](migration.md) on a copy. Projects with a readable `CURRENT.md` can often continue without setup. |
+| Scripts and hooks | Check `AGENTS.md`, hooks and scheduled tasks for retired skill management, Forge, AST search and writing checks. |
+| Installed skills | AAPB 2.x leaves existing skills in place. To inspect or remove them, use the [1.3.0 lifecycle guide](https://github.com/jukrap/ai-agent-playbook/blob/v1.3.0/docs/lifecycle.md). |
+| MCP | Back up the registration and install [the SDK and Zod alongside 2.x](mcp-permission-model.md). Set the app's executable path to that copy, remove `--with-ast` from the arguments and remove `aapb_ast_search` from the allowlist. Restart the connection and check that the four tools read the intended project. |
 
-To keep retired commands available, run this outside your projects using a fresh folder name.
+To keep retired commands available, install a separate 1.x copy in a fresh folder outside your projects.
 
 ```sh
 npm install --prefix aapb-v1 ai-agent-playbook@1.3.0
@@ -104,7 +115,7 @@ node aapb-v1/node_modules/ai-agent-playbook/bin/aapb.mjs --version
 
 ## Remove the CLI
 
-Remove the app's MCP registration separately if you set one up. Check which copy you're removing.
+Remove any associated MCP registration in the app. Check the installation path before uninstalling the CLI.
 
 **Global installation**
 
@@ -112,10 +123,10 @@ Remove the app's MCP registration separately if you set one up. Check which copy
 npm uninstall --global ai-agent-playbook
 ```
 
-**Separate installation** from the [lab](demo.md), run in `aapb-lab`
+**Separate installation** from the [lab](demo.md). Run from `aapb-lab`.
 
 ```sh
 npm uninstall --prefix tools ai-agent-playbook
 ```
 
-Use your actual folder in place of `tools` for a different installation. The Markdown records remain usable. Review references in AGENTS.md and keep private records excluded from Git.
+For a different installation, use its folder in place of `tools`. The Markdown records remain usable. Review any CLI references in `AGENTS.md` and keep private records excluded from Git.

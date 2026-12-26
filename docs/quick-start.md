@@ -1,109 +1,106 @@
-# Your first ten minutes with AAPB
+# Quick start
 
-[All guides](README.md) · [Korean](../translations/ko/docs/quick-start.ko.md)
+[Documentation](README.md) · [Korean](../translations/ko/docs/quick-start.ko.md)
 
-A customer downloaded an empty CSV. You've checked the API and have to stop for the day. What would let someone else pick up the investigation tomorrow?
+Set up AAPB in one project, save your first note and use it to resume work in a new chat. You'll need Node.js 18 or later, npm and a coding agent that can read and edit the project.
 
-In this exercise you'll save three lines in `.ai-agent-playbook/CURRENT.md`, then open a fresh session and see if it can find the next test.
+Already using AAPB? Check [upgrade compatibility](lifecycle.md) and [existing records](migration.md) before you replace a command or run setup again.
 
-- **Already have records?** Read your existing CURRENT.md and [check whether anything needs migrating](migration.md).
-- **Prefer a text editor?** Save the [template](../templates/project-playbook/CURRENT.md) at the path above in an empty practice folder. Skip to step 3. You can do the reading exercise without installing anything.
-- **Keeping your current CLI?** [Try 2.2.0 in a separate folder](demo.md). A global install may replace 1.x.
-
-## 1. Install the command once
-
-You'll need Node.js 18 or later and npm. If you've already installed 2.x, just check the version.
+## 1. Install the CLI
 
 ```sh
 npm install -g ai-agent-playbook
 aapb --version
 ```
 
-Expect `2.x.x`. If you see [another version](versions/README.md) or a command error, [check the executable path](lifecycle.md) first. Installing the CLI leaves your project alone.
+The second command prints the installed version. This guide covers 2.2.0. If you see an older version, [check your executable path](lifecycle.md). To keep your current CLI, [install a second copy locally](demo.md).
 
-## 2. Set up a practice folder
+## 2. Set up the project
 
-Start outside any existing project. Pick a fresh folder name if `aapb-demo` already exists.
+Open a terminal at the project root. You can also use a new, empty directory for practice.
 
 ```sh
-mkdir aapb-demo
-cd aapb-demo
-aapb bootstrap --interactive
+aapb bootstrap --interactive --lang en
 ```
 
-Choose **English → Quick setup**. Check the folder and proposed files, then choose **Apply these changes**. To skip the language question next time, add `--lang en` or `--lang ko`.
+| Option | Use it to |
+| --- | --- |
+| Quick setup | Create the default files in one project |
+| Customize one project | Choose a Git ignore rule or add instructions to `AGENTS.md` |
+| Shared workspace | Use shared records across [multiple repositories](workspaces.md) |
 
-- Use the arrows or a number, then Enter. Enter alone won't select a single choice. Press `b` to go back or `q` to cancel.
-- To rehearse, use `aapb bootstrap --interactive --dry-run` and choose **Finish preview**. Run again without `--dry-run` to apply.
-- Use **Change a setting** at review to adjust one choice. If someone edits the files during setup, inspect their changes before trying again.
-
-Starting in 2.1, quick setup creates these four files. In 2.0 you'll see the same list without GUIDE.md. Your editor may hide names starting with a dot.
+Select **Quick setup** with the arrow keys or a number and press Enter. Check the target path and file list, then choose **Apply these changes**. Add `--dry-run` to the command to preview without writing. For scripts, see [noninteractive setup](commands.md#skip-prompts-in-scripts). The `--json` option alone still allows writes.
 
 ```text
 .ai-agent-playbook/
-  CURRENT.md
-  GUIDE.md
-  manifest.json
-  .ai-agent-playbook-install.json
+├── CURRENT.md
+├── GUIDE.md
+├── manifest.json
+└── .ai-agent-playbook-install.json
 ```
 
-Edit **CURRENT.md**. Open **GUIDE.md** only if you need help choosing where to save evidence. Create folders as you need them. AAPB manages the two JSON files and leaves AGENTS.md unchanged in quick setup.
+Write your current status in `CURRENT.md`. Use `GUIDE.md` to choose locations for new records. The CLI manages the project settings in `manifest.json` and installation details in `.ai-agent-playbook-install.json`. If the folder is missing in your editor, enable hidden files. Version 2.0 didn't include `GUIDE.md`.
 
-## 3. Leave the next test in writing
+Quick setup leaves `AGENTS.md` and `.gitignore` alone. In Git it adds a local exclusion for the records directory. The rule can affect linked worktrees. Files already tracked stay tracked. Outside Git, setup skips this step.
 
-In your practice folder, replace the prompts in CURRENT.md with this fictional report.
+You may also see `archive/`. For example, if setup edits an existing `.git/info/exclude`, it saves recovery files there. Keep them private.
+
+## 3. Save your first note
+
+In your project, ask the agent to document how to run the tests.
+
+> Check the README and project configuration for the test command. Save the command and its source in `.ai-agent-playbook/CURRENT.md`. Don't run the tests. If you can't find a command, record that as an open question.
+
+For an existing codebase, you can also ask for a short project overview.
+
+> Document the directory layout, main dependencies and build steps under `.ai-agent-playbook/knowledge/architecture/`. Link to existing guides and add a link to the overview in `CURRENT.md`.
+
+In an empty practice directory, replace the template prompts in `CURRENT.md` with a short note instead.
 
 ```md
-# Empty CSV export
-A customer downloaded a zero-byte CSV for March.
-The API returned 12 rows for March in our test account.
-Next, export March in the browser with that account and compare the response with the saved file.
+# Test setup
+
+No test command is documented yet. No tests have run.
+Next, check the build configuration and ask the maintainer if needed.
 ```
 
-If the original test is hard to repeat, put the steps in a [worklog](durable-records.md) and link it here. Keep private notes and reference files where they belong. Only link material your reader can access.
-
-## 4. Pick it up in a new session
-
-If you installed the CLI, open the same folder in a new terminal. If you used only the template, skip to the question below.
+Read the saved note from the project root.
 
 ```sh
 aapb records read
-aapb records search --query "CSV" --scope working
+```
+
+Check that the note distinguishes finding a command from running it.
+
+## 4. Record a change
+
+After completing a task, ask the agent to save the details and update the note.
+
+> Write a work log under `.ai-agent-playbook/` using `GUIDE.md` to choose the location. Include the files changed, checks run and any failures. Link to it from `CURRENT.md` and list the remaining tasks. Preserve existing notes.
+
+Small changes may only need an update to `CURRENT.md`. See [how to write a work log](durable-records.md) for longer tasks.
+
+```sh
+aapb records status
 aapb records validate
 ```
 
-The first command should print your note. Search should find CURRENT.md. Since 2.1, text search shows one item per file. Add `--view results` for matching lines. Validation checks the records and links. The browser test is still open.
+Check the current directory with `pwd` (PowerShell or a Unix shell). Compare it with the project you meant to open. The status summary alone can't distinguish folders with the same name. Review any warnings or broken links. An incomplete scan can miss records. [Reading validation results](record-responses.md)
 
-Give a new assistant access to the folder, or paste the note, and ask the following question.
+## 5. Resume in a new chat
 
-> What did we check? What should I compare next? Leave the files unchanged.
+Open the same project in a fresh session.
 
-A useful answer mentions the **12 API rows** and the **browser response versus the saved file**. The cause is still unknown. See [a longer example with evidence and a decision](../examples/continuity/README.md).
+> Read `.ai-agent-playbook/CURRENT.md` and follow the relevant links. Compare the note with the current files. What did we verify and what's still open? Leave the files unchanged.
 
-## Use it on your own project
+For the practice note, the agent should report that the test command is unknown and no tests have run. [Follow a login feature across two sessions](../examples/continuity/README.md) for a complete example.
 
-| Situation | Choose |
-| --- | --- |
-| One repository, even with a frontend and backend | **Quick setup** |
-| Choose a Git rule or link AGENTS.md | **Customize one project** |
-| Separate repositories sharing one set of records | **Shared workspace** in their [parent folder](workspaces.md) |
+### Moving to another computer or handing off to a teammate
 
-In a Git repository, quick setup adds a local exclusion. Outside Git it skips that step. An ignore rule can affect linked worktrees and won't untrack files already committed. Check visibility before writing private details. If setup changes an existing file, keep the [recovery backup](commands.md) under `archive/` private.
+Cloning the repository leaves local notes behind. With `--exclude shared`, committing `.gitignore` shares only the ignore rule. Review `CURRENT.md` and its linked files for sensitive content before sharing. Keep their relative paths under `.ai-agent-playbook/`. Merge any existing notes at the destination, then run `aapb records read` and `aapb records validate` there.
 
-### Repeat setup without prompts
+## Optional setup
 
-In a new project, preview the quick defaults. In an existing setup, `--yes` reuses saved choices. Review the file list and Git settings.
-
-```sh
-aapb bootstrap --yes --dry-run --json
-```
-
-To apply those choices, run this separately.
-
-```sh
-aapb bootstrap --yes --json
-```
-
-**Keep `--dry-run` for previews.** `--json` skips questions and can still write files. Without `--yes`, noninteractive setup leaves Git rules alone unless you specify a mode.
-
-[All commands](commands.md) · [Optional MCP connection](mcp-permission-model.md)
+- **Project instructions.** Run the interactive setup again and choose **Customize one project** to link `AGENTS.md`. Review existing rules and protect any recovery files. [Instructions and settings](../templates/agents/README.md)
+- **MCP.** Connect the [read-only server](mcp-permission-model.md) for lookup and validation. The agent uses its own file editor to write changes.
+- **Markdown only.** Copy [the templates](../templates/README.md) directly. You can read and write the files without installing AAPB. Install the CLI for setup, search, validation or migration.

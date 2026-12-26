@@ -1,35 +1,35 @@
-# Where should I put this note?
+<a name="where-should-i-put-this-note"></a>
+
+# Organize project records
 
 [All guides](README.md) · [Korean](../translations/ko/docs/structured-playbook-layout.ko.md)
 
-Start with `.ai-agent-playbook/CURRENT.md`. Write what the next person needs to know before they touch the project. Leave detailed evidence where it already lives and link to it.
+Use `.ai-agent-playbook/CURRENT.md` as the handoff. Keep it short and link evidence from its existing location. Create the other records when you have material to save there.
 
-## One task, three kinds of information
+<a name="one-task-three-kinds-of-information"></a>
 
-Suppose a customer downloads an empty CSV. Each new fact has a natural home.
+## Choose the record
 
-| What you learned | Where it belongs |
+| Record | Contents |
 | --- | --- |
-| The API returns rows. The browser download still needs a test. | `CURRENT.md` — the next step |
-| The export must preserve column names and row order. | `knowledge/csv-export.md` — the rule future changes must respect |
-| Which request you sent, what came back and why you ruled out a filter bug | A dated file in `worklogs/YYYY-MM/` — evidence from this investigation |
+| `CURRENT.md` | Goal, constraints, verified state, next action and links |
+| `knowledge/` | Decisions, their rationale and rules that apply to future changes |
+| `worklogs/YYYY-MM/` | Dated observations, checks and results, including evidence needed to reproduce a finding |
 
-Only create the last two files when you have something to put in them. [Write a worklog or decision](durable-records.md) · [See a complete example](../examples/continuity/README.md)
+See [how to write a worklog or decision](durable-records.md) and the [worked example](../examples/continuity/README.md).
 
 ## Start with a text editor
 
-1. Check for existing records and decide who should see them.
-2. For a new project, save the [template](../templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md`. Replace the prompts with your goal, constraints, verified result and next action.
-3. To keep a [folder guide](../templates/project-playbook/GUIDE.md), save it as `GUIDE.md` beside CURRENT.md. If you keep only CURRENT.md, remove the sentence about GUIDE.md.
-4. Link to a decision once the file exists. From CURRENT.md, a relative link looks like `[CSV export rules](knowledge/csv-export.md)`.
+1. Locate existing records and check who can read them.
+2. For a new project, save the [handoff template](../templates/project-playbook/CURRENT.md) as `.ai-agent-playbook/CURRENT.md`. Replace the prompts with the goal, constraints, verified state and next action.
+3. Optionally save the [folder guide](../templates/project-playbook/GUIDE.md) as `GUIDE.md` alongside `CURRENT.md`. If your project uses only `CURRENT.md`, remove its reference to `GUIDE.md`.
+4. Link to supporting files as you add them. A link from `CURRENT.md` to a decision can use `[Session expiry](knowledge/session-expiry.md)`.
 
-If the whole team can read the records, consider adding this to your project instructions.
-
-> When earlier decisions matter, open `.ai-agent-playbook/CURRENT.md` and verify the linked evidence. Save new evidence first. Have one person reread and update CURRENT.md, preserving other edits. Leave questions read-only unless asked to document them.
+If the team can read the records, add the handoff procedure to the project instructions. Have readers start with `CURRENT.md` and verify linked evidence. Save new evidence first and ask one writer to reread and update the handoff while preserving other edits. Update records for questions only when asked to document the answer.
 
 ## What bootstrap creates
 
-A new single project starts with four files. Edit CURRENT.md as work progresses. Consult GUIDE.md only when choosing a location. AAPB manages the two JSON files. You can skip them when writing by hand.
+A new single project in the default `minimal` layout starts with these files and has no empty subfolders or per-folder guides.
 
 ```text
 .ai-agent-playbook/
@@ -39,50 +39,60 @@ A new single project starts with four files. Edit CURRENT.md as work progresses.
   .ai-agent-playbook-install.json
 ```
 
-The default is still called `minimal` in the manifest. It creates no empty folders or per-folder guides. Running setup again preserves existing CURRENT.md and GUIDE.md files and adds a missing guide. Preview with `aapb bootstrap --dry-run` first. Existing records stay in place.
+Update `CURRENT.md` as work progresses. Use `GUIDE.md` when choosing where to save a file. AAPB manages both JSON files. The text-editor setup can omit them.
 
-| Choice | Additional files |
+Preview an existing project with `aapb bootstrap --dry-run` before applying setup again. Bootstrap preserves existing `CURRENT.md` and `GUIDE.md` and adds the guide if it is missing. Other existing records stay in place.
+
+| Choice | Additional file or change |
 | --- | --- |
-| `--records standard` | Two writing guides in `worklogs/README.md` and `knowledge/README.md` |
-| `--agents link` | Guidance in the project's `AGENTS.md`. The default leaves it alone. |
+| `--records standard` | Writing guides in `worklogs/README.md` and `knowledge/README.md` |
+| `--agents link` | A record link in the project's `AGENTS.md`. The default preserves the file. |
 | [Shared workspace](workspaces.md) | `workspace.json` lists registered repositories. |
-| A change to an existing file or a global Git exclusion | A private recovery journal under `archive/` |
+| Change to an existing file or a global Git exclusion | A private recovery journal under `archive/` |
 
-The ownership file and recovery journals don't count as searchable records. See [setup options](commands.md#setup-options) for details.
+Search skips the ownership file and recovery journals. See [setup options](commands.md#setup-options).
 
 ## Choose a folder when you first save a file
 
-The [17 suggested locations](../templates/project-playbook/GUIDE.md) are optional. Add your own subfolders as needed. Keep existing topic files directly under `knowledge/`. For example, you can put a comparison in `knowledge/research/`, a decision in `knowledge/decisions/` and a component map in `knowledge/architecture/`. Link the decision to the evidence that led to it.
+The [17 suggested locations](../templates/project-playbook/GUIDE.md) are optional. Keep existing topic documents directly under `knowledge/`. Add specialized folders as needed.
 
-Use `plans/` for unfinished work. Keep a screenshot in `artifacts/screenshots/`, a state dump in `artifacts/snapshots/` and a finished report in `artifacts/reports/`. Summarize what each proves in the worklog. Use a relative link from the log to the file. Find images, CSV files and archives through those links or your file manager. AAPB doesn't search their contents.
+| Material | Example location |
+| --- | --- |
+| Comparison or research | `knowledge/research/` |
+| Adopted decision | `knowledge/decisions/` |
+| Component diagram | `knowledge/architecture/` |
+| Unfinished plan | `plans/` |
+| Screenshot, state dump or finished report | `artifacts/screenshots/`, `artifacts/snapshots/` or `artifacts/reports/` |
+
+Link decisions to supporting evidence. In the worklog, summarize what each artifact shows and link it using a relative path. Open images, CSV files and archives from those links or a file manager. Their contents are outside text search.
 
 ## Keep notes, references and old files
 
-Keep useful files where they are. If you want separate folders, try `notes/` for personal thoughts, `references/` for sources and `archive/legacy/` or your own archive subfolder for old versions. Leave recovery journals untouched. Keep private files out of shared repositories and back them up separately.
+Keep useful material in place or use `notes/` for personal notes, `references/` for source materials and `archive/legacy/` or a custom archive folder for older files. Leave recovery journals in place. Keep private files out of shared repositories and back them up separately.
 
-Ordinary searches can find these files. [Working scope](record-responses.md) skips them when you only want current work. Anyone with filesystem access may still read them.
+An ordinary search can find text in these folders. [Working scope](record-responses.md) skips them. Filesystem permissions still govern access.
 
 ## Project-only tools
 
-A helper you can reinstall, such as a one-off report viewer, can live inside the records folder. Keep its installation separate from the files you want to preserve. If the team needs the tool to build or test the project, declare it in the project's normal dependency files instead.
+Keep a reinstallable tool used only for project records, such as a report viewer, separate from records and artifacts. Declare tools the team needs to build or test in the project's normal dependency files.
 
 ```text
 .ai-agent-playbook/
-  knowledge/project-tools.md   Why the tool is here and how to reinstall it
-  cache/tools/                 Reinstallable tools, one folder per tool and version
-  tmp/                         Disposable inputs and output
-  archive/legacy/              Material you intend to keep
+  knowledge/project-tools.md   Purpose and reinstall instructions
+  cache/tools/                 Installations by tool and version
+  tmp/                         Disposable inputs and outputs
+  archive/legacy/              Older files to retain
 ```
 
-These paths are optional. Bootstrap does not install programs or create this whole tree. After checking the record location and Git exclusions, you can create the two disposable folders from the project root.
+Bootstrap does not set up these optional folders or install software. Check the record location and Git exclusions first. To create the disposable folders from a project root in PowerShell, run the following command.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path .ai-agent-playbook/cache/tools, .ai-agent-playbook/tmp
 ```
 
-Before installing anything, verify the source and version. Record the purpose, source, version, relative install path, reinstall command and a test in `knowledge/project-tools.md`. Run the project's copy by its explicit path. Keep credentials and irreplaceable data out of both folders.
+Verify the source and version before installation. Record the purpose, source, version, relative install path, reinstall command and a verification step in `knowledge/project-tools.md`. Run the project copy by its explicit path. Keep credentials and irreplaceable data out of disposable folders.
 
-**Why avoid `archive/tools/`?** AAPB skips directories named `cache`, `tmp`, `node_modules` and `.venv` during record scans. Ordinary searches can still find an installer's README or package.json under `archive/` or `tools/`. Scan exclusions don't prevent Git, backups or other programs from reading those files. Check your backup rules separately. Leave working installations in place until you've tested a replacement.
+Record scans skip directories named `cache`, `tmp`, `node_modules` and `.venv`. An installer README or `package.json` under `archive/tools/` or `tools/` can appear in ordinary searches. Git, backups and other programs use their own exclusions. Test a replacement before moving a working installation.
 
 ## Find an existing record
 
@@ -92,10 +102,12 @@ aapb records status --json
 
 Check `playbook` and `entrypoint` before editing.
 
-- **Several repositories.** Registered members read shared records by default. Use `--record-source repo:<id>` for a member's existing local records. Unregistered folders do not join a workspace automatically.
-- **Legacy folder names.** AAPB recognizes `.ai-agent-playbook/`, `.ai-playbook/` and `ai-playbook/`. If more than one exists at the same level, resolve the ambiguity before continuing. The reader doesn't merge them.
-- **Older files.** Keep useful material under `memory/`, `maps/`, `contracts/`, `workflows/` and `runtime/`. Follow relevant links as needed. Paths for `records read` start inside the selected records folder.
-- **Only START_HERE.md exists.** Bootstrap stops to protect the old handoff. Read it with `aapb records read --path START_HERE.md`. [Preview migration](migration.md) or write a reviewed CURRENT.md alongside it. Default reads and validation expect CURRENT.md.
+| Situation | Action |
+| --- | --- |
+| Several repositories | Registered members read shared records by default. Use `--record-source repo:<id>` for a member's existing local records. Only registered folders join a workspace. |
+| Legacy folder names | AAPB recognizes `.ai-agent-playbook/`, `.ai-playbook/` and `ai-playbook/`. If more than one exists at the same level, resolve the ambiguity before continuing. |
+| Older files | Keep files in `memory/`, `maps/`, `contracts/`, `workflows/` and `runtime/` where they are. Follow relevant links, or pass the relative path inside the selected records folder to `records read`. |
+| Only `START_HERE.md` exists | Bootstrap stops to protect the old handoff. Read it with `aapb records read --path START_HERE.md`. [Preview migration](migration.md) or write a reviewed `CURRENT.md` alongside it. Default reads and validation expect `CURRENT.md`. |
 
 ## Check links before handing off
 
@@ -103,6 +115,6 @@ Check `playbook` and `entrypoint` before editing.
 aapb records validate --json
 ```
 
-Review the reported links, document structure and hashes of managed files. A changed file may contain valuable edits. If the instructions point to an old path or contain duplicate or incomplete markers, fix the link in AGENTS.md by hand. Setup preserves existing inline links.
+Review the document structure, links and hashes of managed files. Inspect any changed file before attempting to fix a reported mismatch. Setup preserves existing inline links in `AGENTS.md`. Correct stale paths or duplicate or incomplete markers by hand.
 
-The reader supports Markdown, plain text, JSON, JSONL, YAML and TOML. Check [limits and warnings](record-responses.md) for skipped files. You still need to check whether each decision applies today.
+The reader supports Markdown, plain text, JSON, JSONL, YAML and TOML. Check [scan limits and warnings](record-responses.md) for skipped files. Verify active decisions against the current project.

@@ -1,29 +1,36 @@
-# Where to keep records
+# Where to keep project records
 
-Start with `CURRENT.md` and follow the relevant links. Use these suggestions only when choosing a location. Paths start in this records folder. Keep existing files in place and create folders as needed. Custom subfolders are welcome.
+Start with `CURRENT.md` and follow its links. Use this guide when saving new material. Paths are relative to this folder. Keep existing files in place and create only the directories you need. You can add your own subdirectories.
 
-| Folder | What belongs here |
+## Decisions and work in progress
+
+| Directory | Contents |
 | --- | --- |
-| `knowledge/` | Reusable rules and terms, including existing topic files |
-| `knowledge/decisions/` | Adopted decisions and their rationale |
-| `knowledge/architecture/` | Components, boundaries and dependencies |
-| `knowledge/research/` | Open investigations and comparisons |
-| `worklogs/` | Dated work and verification results under `YYYY-MM/` |
+| `knowledge/` | Shared rules, terminology and existing topic documents |
+| `knowledge/decisions/` | Accepted decisions, alternatives and rationale |
+| `knowledge/architecture/` | Components, interfaces and dependencies |
+| `knowledge/research/` | Research and comparisons |
+| `worklogs/` | Dated changes and checks grouped by `YYYY-MM/` |
 | `plans/` | Work still to do |
-| `notes/` | Personal ideas and drafts |
-| `references/` | Original sources to reuse |
+| `notes/` | Personal notes and drafts |
+| `references/` | Original reference material |
+
+For work logs, use the valid `recordPaths.worklogs` path in `manifest.json` if set. Otherwise keep using `workflows/worklogs/` if it exists. New projects use `worklogs/`.
+
+Look across `knowledge/` for past decisions. Mark each as proposed, accepted or retired. Link replacements and dated evidence. If records disagree, check the code and report unresolved differences. A recent date or directory name alone can't establish approval.
+
+## Outputs, archives and temporary files
+
+| Directory | Contents |
+| --- | --- |
 | `artifacts/` | Outputs worth keeping |
-| `artifacts/screenshots/` | Screen captures |
-| `artifacts/snapshots/` | State dumps for reproduction or recovery |
-| `artifacts/reports/` | Finished reports |
-| `archive/` | Long-term storage in a separate subfolder. Preserve recovery journals. |
-| `archive/legacy/` | Old versions and packages |
-| `cache/` | Material you can regenerate |
+| `artifacts/screenshots/` | Screenshots |
+| `artifacts/snapshots/` | Saved state for reproduction or recovery |
+| `artifacts/reports/` | Reports |
+| `archive/` | Long-term records grouped by topic. Preserve recovery journals. |
+| `archive/legacy/` | Older versions and packages |
+| `cache/` | Files you can regenerate |
 | `cache/tools/` | Reinstallable personal tools under `<tool>/<version>/` |
-| `tmp/` | Disposable intermediate files |
+| `tmp/` | Temporary working files |
 
-For worklogs, use the valid `recordPaths.worklogs` in `manifest.json` first. If unset, use an existing `workflows/worklogs/`, otherwise `worklogs/`.
-
-Check all of `knowledge/` for relevant decisions. Mark proposals, adopted and retired decisions. Link replacements and dated evidence. Compare with the code and report unresolved conflicts. A folder name or timestamp cannot settle them.
-
-Summarize large files in the worklog and link them with relative paths. Keep secrets out of records and back up private files separately. Verify tool sources and versions before installation. Manage shared tools as project dependencies.
+Summarize large files in the work log and link to them with relative paths. Leave out secrets. Back up private records separately. Check the source and version before installing tools. Manage shared tools as project dependencies.

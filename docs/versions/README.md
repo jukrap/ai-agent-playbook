@@ -2,9 +2,11 @@
 
 [Changelog](../../CHANGELOG.md) · [All guides](../README.md) · [Korean](../../translations/ko/docs/versions/README.ko.md)
 
-**New to AAPB?** Start with the [quick start](../quick-start.md) or [try a separate installation](../demo.md). See [what changed in 2.2.0](2.2.0.md). See [2.0.0](2.0.0.md) for the earlier setup and search behavior.
+Use the [quick start](../quick-start.md) to set up a project, or try the CLI in a [separate installation](../demo.md). If you maintain an MCP integration, review the [2.2.0 compatibility changes](2.2.0.md) before upgrading.
 
-## Which version are you coming from?
+<a name="which-version-are-you-coming-from"></a>
+
+## Check the installed version
 
 Run this in the terminal you use for the project.
 
@@ -12,35 +14,37 @@ Run this in the terminal you use for the project.
 aapb --version
 ```
 
-An app can launch its own copy of AAPB. If you use MCP, check the executable and arguments in the app settings too.
+Your app can launch a separate copy. If you use MCP, check the executable and launch arguments in the app settings as well.
 
-| Version | Open this guide if you need to… |
+| Version | Changes and upgrade guidance |
 | --- | --- |
-| [2.2.0](2.2.0.md) | Check the breaking changes to MCP search defaults and response fields. |
-| [2.1.0](2.1.0.md) | Preview GUIDE.md, check the new file summaries or keep line-by-line search. |
-| [2.0.0](2.0.0.md) | Start a project, update a script or decide whether your records need migration. |
-| [1.3.0](1.3.0.md) | Switch from the `light` profile or keep using previously installed skills. |
-| [1.2.0–1.2.2](1.2.x.md) | Choose between shared workspace records and a repository’s own notes. |
-| [1.1.0](1.1.0.md) | Update a server that still uses `--with-ast` for code search. |
-| [1.0.0](1.0.0.md) | Resume from an older handoff or check scheduled jobs inherited from 0.5. |
-| [0.5.11 source](https://github.com/jukrap/ai-agent-playbook/tree/v0.5.11) | Inspect the original task runner or hooks before changing old automation. |
+| [2.2.0](2.2.0.md) | MCP search defaults, response changes and restoring a 2.1.0 server. |
+| [2.1.0](2.1.0.md) | Record guide, file-based text search and setup rollback. |
+| [2.0.0](2.0.0.md) | Project setup, script updates and migration from 1.x. |
+| [1.3.0](1.3.0.md) | The `light` profile and existing skill installations. |
+| [1.2.0–1.2.2](1.2.x.md) | Shared workspace records and repository-specific notes. |
+| [1.1.0](1.1.0.md) | MCP servers configured with `--with-ast`. |
+| [1.0.0](1.0.0.md) | Older handoffs and scheduled jobs inherited from 0.5. |
+| [0.5.11 source](https://github.com/jukrap/ai-agent-playbook/tree/v0.5.11) | Original task runner and automation hooks. |
 
 ## Version and compatibility policy
 
-**2.2.0 is a one-time exception.** The [MCP changes](2.2.0.md) break parts of the documented 2.1 response contract even though the package stays on 2.x. Pin the server to `ai-agent-playbook@2.1.0` if you depend on that contract. A range such as `@2` can select a later 2.x release.
+**2.2.0 is a one-time exception.** Several [MCP changes](2.2.0.md) break the documented 2.1 response contract within 2.x. If you need the complete 2.1 response, pin the server to `ai-agent-playbook@2.1.0`. A range such as `@2` can select a later release.
 
-For releases after 2.2.0, use [Semantic Versioning](https://semver.org/). A patch fixes a bug compatibly. A minor release can add compatible features or announce a deprecation. An incompatible change to the guarantees below requires a major release. Document the impact, upgrade steps and recovery in the version guide.
+Releases after 2.2.0 follow [Semantic Versioning](https://semver.org/). Patches fix bugs compatibly. Minor releases can add compatible features or announce deprecations. Breaking a guarantee below requires a major release. Version guides document the impact, upgrade steps and recovery.
 
-| Surface | What stays compatible within a major version after 2.2.0 |
+| Surface | Compatibility within a major version after 2.2.0 |
 | --- | --- |
-| Records | Existing supported layouts and Markdown remain readable. Conversions are explicit. An update alone never rewrites project records. |
+| Records | Supported layouts and Markdown remain readable. Conversions require an explicit command. Updating the package alone leaves project records intact. |
 | CLI | Documented commands, options, defaults, exit status meanings and JSON field types, presence rules and meanings. |
-| MCP | Documented tool names, arguments, defaults, read-only scope, record sources and response field contracts. This includes search units, exact reads, errors, warnings, scan completeness and continuation rules. |
+| MCP | Documented tool names, arguments, defaults, read-only scope, record sources and response field contracts. These cover search units, exact reads, errors, warnings, scan completeness and continuation rules. |
 
-Clients should ignore new fields, tolerate new diagnostic codes and check optional fields before using them. Human-readable wording, tool descriptions, internal modules, JSON key order and the exact split between pages can change. Treat cursors as opaque. Restart after changing versions, sources or search views. The package version and the record schema version are separate.
+Clients should ignore new fields, tolerate new diagnostic codes and check whether optional fields are present. Human-readable text, tool descriptions, internal modules, JSON key order and page boundaries can change. Pass cursors through without inspecting them. Start at the first page when changing the version, record source or search view. The package and record schema have separate versions.
 
-## Do I need to convert my records?
+<a name="do-i-need-to-convert-my-records"></a>
 
-- **CURRENT.md with a minimal or standard layout** — Keep your files. Check the [record source](../workspaces.md) if several repositories share notes.
-- **Only START_HERE.md, or a managed `structured` layout** — Back up the entire record folder, including ignored files. [Preview migration and practice rollback](../migration.md) on a copy.
-- **A script still calls a 1.x command** — [Keep 1.3.0 separately](../lifecycle.md). Migrating records leaves installed skills and app settings in place.
+## When to migrate records
+
+- **`minimal` or `standard` with `CURRENT.md`.** Keep the files. If several repositories share records, verify the [record source](../workspaces.md).
+- **`START_HERE.md` only, or a managed `structured` layout.** Back up the entire record directory, including ignored files. [Preview migration and rehearse rollback](../migration.md) on a copy.
+- **A script still calls a 1.x command.** Keep [1.3.0 separately](../lifecycle.md). Record migration leaves installed skills and app settings in place.

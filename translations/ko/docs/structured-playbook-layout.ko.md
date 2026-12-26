@@ -1,35 +1,35 @@
-# 어떤 내용을 어디에 적을까요?
+<a name="어떤-내용을-어디에-적을까요"></a>
 
-[전체 안내서](README.ko.md) · [English](../../../docs/structured-playbook-layout.md)
+# 프로젝트 기록 구성
 
-`.ai-agent-playbook/CURRENT.md`부터 시작하세요. 다음 사람이 작업 전에 꼭 알아야 할 내용을 적고, 자세한 근거는 원래 위치에 둔 채 링크로 연결합니다.
+[안내서 목록](README.ko.md) · [English](../../../docs/structured-playbook-layout.md)
 
-## 같은 문제를 조사해도 기록할 곳이 다릅니다
+`.ai-agent-playbook/CURRENT.md`에 인계에 필요한 내용을 짧게 적습니다. 자세한 근거는 기존 위치에 두고 링크로 연결합니다. 작업 일지나 결정 문서는 저장할 내용이 생겼을 때 만듭니다.
 
-고객이 내려받은 CSV 파일이 비어 있었습니다. 이 문제를 조사하면서 알아낸 사실을 어디에 남길지 살펴봅시다.
+<a name="같은-문제를-조사해도-기록할-곳이-다릅니다"></a>
 
-| 남길 내용 | 기록할 곳 |
+## 내용에 맞는 기록 선택
+
+| 기록 | 담을 내용 |
 | --- | --- |
-| API는 데이터를 돌려준다. 브라우저에서 파일을 내려받아 확인해야 한다. | `CURRENT.md`에 다음 작업을 씁니다. |
-| 내보낼 때 열 이름과 행 순서를 유지해야 한다. | `knowledge/csv-export.md`에 앞으로도 지켜야 할 규칙을 적습니다. |
-| 어떤 요청을 보냈고, 무슨 응답을 받았고, 왜 필터 문제를 배제했는가? | `worklogs/YYYY-MM/` 아래에 날짜별로 조사 과정을 남깁니다. |
+| `CURRENT.md` | 목표, 제약, 확인한 상태, 다음 작업과 근거 링크 |
+| `knowledge/` | 이후 변경에도 적용할 결정과 규칙, 판단 근거 |
+| `worklogs/YYYY-MM/` | 날짜별 관찰, 실행한 검사와 결과, 재현에 필요한 근거 |
 
-처음부터 세 파일을 다 만들 필요는 없습니다. 규칙과 조사 과정은 따로 남겨 둘 내용이 생겼을 때 작성하세요. [일지와 결정 기록 쓰기](durable-records.ko.md) · [완성된 예시](../examples/continuity/README.ko.md)
+[일지와 결정 기록 작성법](durable-records.ko.md)과 [작성 예시](../examples/continuity/README.ko.md)를 참고합니다.
 
 ## 편집기만으로 시작하기
 
-1. 기존 기록이 있는지 확인하고 누구와 공유할지 정하세요.
-2. 새 프로젝트라면 [서식](../templates/project-playbook/CURRENT.ko.md)을 `.ai-agent-playbook/CURRENT.md`로 저장하세요. 목표와 제약, 확인한 결과, 다음 할 일을 실제 내용으로 바꾸세요.
-3. [보관 위치 안내](../templates/project-playbook/GUIDE.ko.md)를 쓰려면 CURRENT.md 옆에 `GUIDE.md`로 저장하세요. CURRENT.md만 쓴다면 GUIDE.md를 언급한 문장은 지우세요.
-4. 관련 문서가 생기면 연결하세요. CURRENT.md에서 위의 CSV 규칙을 가리키는 링크는 `[CSV 내보내기 규칙](knowledge/csv-export.md)`입니다.
+1. 기존 기록이 있는지, 누가 읽을 수 있는지 확인합니다.
+2. 새 프로젝트라면 [인계 문서 서식](../templates/project-playbook/CURRENT.ko.md)을 `.ai-agent-playbook/CURRENT.md`로 저장합니다. 안내 문구를 목표, 제약, 확인한 상태와 다음 작업으로 바꿉니다.
+3. [폴더 안내](../templates/project-playbook/GUIDE.ko.md)가 필요하면 `CURRENT.md` 옆에 `GUIDE.md`로 저장합니다. `CURRENT.md`만 사용한다면 문서에서 `GUIDE.md`를 안내하는 문장을 지웁니다.
+4. 근거 문서가 생기면 연결합니다. 예를 들어 `CURRENT.md`에서 결정 문서까지 `[세션 만료](knowledge/session-expiry.md)`로 연결합니다.
 
-팀원 모두가 기록을 읽을 수 있다면 프로젝트 지침에 이런 문구를 추가해도 좋습니다.
-
-> 이전 결정이 필요하면 `.ai-agent-playbook/CURRENT.md`를 읽고 연결된 근거를 확인하세요. 새 근거를 먼저 저장한 뒤 한 사람이 CURRENT.md를 다시 읽고 다른 사람의 편집을 보존하며 갱신하세요. 단순 질문에는 요청이 없는 한 기록을 바꾸지 마세요.
+팀이 기록을 함께 읽는다면 프로젝트 지침에 인계 절차를 추가합니다. 먼저 `CURRENT.md`를 읽고 연결된 근거를 확인하도록 안내합니다. 새 근거를 저장한 뒤 한 사람이 `CURRENT.md`를 다시 읽고 다른 편집을 보존하며 갱신합니다. 질문에 답하는 작업은 기록을 요청받았을 때 문서에 남깁니다.
 
 ## 부트스트랩으로 생기는 파일
 
-한 프로젝트를 빠른 설정으로 시작하면 기본 파일 네 개가 생깁니다. 작업이 진행되면 CURRENT.md를 갱신하세요. 보관 위치를 정할 때만 GUIDE.md를 참고하세요. 아래 두 JSON 파일은 AAPB가 관리합니다. 편집기로 시작했다면 직접 만들 필요가 없습니다.
+새 프로젝트에 기본 구성인 `minimal`을 적용하면 아래 네 파일이 생깁니다. 빈 폴더와 폴더별 안내는 생성하지 않습니다.
 
 ```text
 .ai-agent-playbook/
@@ -39,50 +39,60 @@
   .ai-agent-playbook-install.json
 ```
 
-기본 설정은 매니페스트에 계속 `minimal`로 표시됩니다. 빈 폴더나 폴더별 안내서는 만들지 않습니다. 설정을 다시 실행하면 기존 CURRENT.md와 GUIDE.md를 보존하고 GUIDE.md가 없을 때만 추가합니다. 먼저 `aapb bootstrap --dry-run`으로 확인하세요. 기존 기록은 원래 위치에 남습니다.
+작업에 따라 `CURRENT.md`를 갱신하고, 저장 위치를 정할 때 `GUIDE.md`를 참고합니다. JSON 파일 두 개는 AAPB에서 관리합니다. 편집기만으로 시작할 때는 생략할 수 있습니다.
 
-| 선택한 설정 | 추가되는 파일 |
+기존 프로젝트에서 설정을 다시 적용하기 전에 `aapb bootstrap --dry-run`으로 변경 내용을 확인합니다. 설정을 적용하면 기존 `CURRENT.md`와 `GUIDE.md`를 보존하고, `GUIDE.md`가 없으면 추가합니다. 기존 기록은 원래 위치에 남습니다.
+
+| 설정 선택 | 추가되는 파일이나 변경 사항 |
 | --- | --- |
-| `--records standard` | `worklogs/README.md`와 `knowledge/README.md`에 작성 안내가 생깁니다. |
-| `--agents link` | 프로젝트의 `AGENTS.md`에 기록을 읽는 방법을 추가합니다. 기본 설정에서는 그대로 둡니다. |
-| [여러 저장소 함께 쓰기](workspaces.ko.md) | `workspace.json`에 등록한 저장소를 기록합니다. |
-| 기존 파일 변경 또는 Git 전역 제외 규칙 적용 | `archive/` 아래에 복구용 기록이 생깁니다. 비공개로 보관하세요. |
+| `--records standard` | 일지와 지식 문서 작성 안내인 `worklogs/README.md`, `knowledge/README.md` |
+| `--agents link` | 프로젝트 `AGENTS.md`에 기록 링크를 추가합니다. 기본 설정은 해당 파일을 보존합니다. |
+| [공통 작업 공간](workspaces.ko.md) | `workspace.json`에 등록한 저장소를 기록합니다. |
+| 기존 파일 변경 또는 Git 전역 제외 규칙 적용 | `archive/` 아래에 비공개 복구 기록이 생깁니다. |
 
-설치 관리 파일과 복구용 기록은 검색 가능한 파일 수에서 빠집니다. [전체 설정 옵션](commands.ko.md#초기화-옵션)
+관리 정보 파일과 복구 기록은 검색 대상에서 제외됩니다. [설정 옵션](commands.ko.md#초기화-옵션)을 참고합니다.
 
 ## 처음 저장할 때 폴더 정하기
 
-[권장 위치 17곳](../templates/project-playbook/GUIDE.ko.md) 중 필요한 곳만 쓰고 원하는 하위 폴더를 추가하세요. `knowledge/` 바로 아래에 있는 주제별 문서는 그대로 두세요. 예를 들어 비교 조사는 `knowledge/research/`, 채택한 결정은 `knowledge/decisions/`, 구성도는 `knowledge/architecture/`에 둘 수 있습니다. 결정 문서에서 판단의 근거를 연결하세요.
+[권장 위치 17곳](../templates/project-playbook/GUIDE.ko.md) 중 필요한 곳을 사용합니다. `knowledge/` 바로 아래에 있는 기존 주제 문서는 그대로 두고, 필요할 때 하위 폴더를 만듭니다.
 
-아직 끝나지 않은 계획은 `plans/`에 두세요. 화면 캡처는 `artifacts/screenshots/`에, 상태 덤프는 `artifacts/snapshots/`에, 완성한 보고서는 `artifacts/reports/`에 보관하세요. 각 자료에서 무엇을 확인했는지 일지에 요약하고 일지에서 파일까지의 상대 경로로 연결하세요. 이미지, CSV, 압축 파일은 본문 검색을 지원하지 않으므로 일지 링크나 파일 탐색기로 찾으세요.
+| 자료 | 권장 위치 |
+| --- | --- |
+| 비교 또는 조사 | `knowledge/research/` |
+| 채택한 결정 | `knowledge/decisions/` |
+| 구성도 | `knowledge/architecture/` |
+| 진행 중인 계획 | `plans/` |
+| 화면 캡처, 상태 덤프, 최종 보고서 | `artifacts/screenshots/`, `artifacts/snapshots/`, `artifacts/reports/` |
+
+결정 문서에는 근거를 연결합니다. 일지에는 각 산출물에서 무엇을 확인했는지 적고 상대 경로로 파일을 연결합니다. 이미지, CSV, 압축 파일은 본문 검색 대상에서 제외되므로 링크나 파일 탐색기에서 엽니다.
 
 ## 개인 메모와 참고 자료, 옛 파일 보관하기
 
-유용한 자료는 원래 위치에 두어도 됩니다. 따로 분류하고 싶다면 개인 메모는 `notes/`, 참고 자료는 `references/`, 이전 버전 파일은 `archive/legacy/`나 `archive/` 아래에 직접 만든 폴더에 보관하세요. 복구용 기록은 그대로 두세요. 비공개 자료는 공유 저장소에 올리지 말고 따로 백업하세요.
+유용한 자료는 기존 위치에 둘 수 있습니다. 별도 분류가 필요하다면 개인 메모는 `notes/`, 참고 자료는 `references/`, 예전 파일은 `archive/legacy/`나 별도로 만든 보관 폴더에 둡니다. 복구 기록은 그대로 둡니다. 비공개 파일은 공유 저장소에서 제외하고 별도로 백업합니다.
 
-일반 검색에는 이런 자료도 나올 수 있습니다. [현재 작업 범위로 검색](record-responses.ko.md)하면 위 폴더를 건너뜁니다. 검색 범위를 좁혀도 파일 접근 권한이 있는 사람은 내용을 읽을 수 있습니다.
+일반 검색에서는 이 폴더의 텍스트도 찾을 수 있습니다. [현재 작업 범위 검색](record-responses.ko.md)은 이 폴더를 건너뜁니다. 파일 접근은 파일시스템 권한을 따릅니다.
 
 ## 프로젝트 전용 도구 보관하기
 
-보고서를 열어 볼 때만 쓰는 프로그램처럼 다시 설치할 수 있는 도구는 기록 폴더 안에 둬도 됩니다. 설치 파일과 오래 보관할 자료를 분리하세요. 팀 전체가 빌드나 시험에 쓰는 도구라면 프로젝트에서 평소 쓰는 의존성 파일에 등록하세요.
+보고서 뷰어처럼 기록 작업에만 사용하는 도구는 설치 파일과 보존할 기록을 분리합니다. 팀이 빌드나 시험에 필요한 도구는 프로젝트의 일반 의존성 파일에 등록합니다.
 
 ```text
 .ai-agent-playbook/
-  knowledge/project-tools.md   도구를 쓰는 이유와 재설치 방법
-  cache/tools/                 도구별·버전별로 나눈 설치 폴더
-  tmp/                         작업이 끝나면 지워도 되는 임시 자료
-  archive/legacy/              계속 보관할 옛 파일
+  knowledge/project-tools.md   용도와 재설치 절차
+  cache/tools/                 도구와 버전별 설치 폴더
+  tmp/                         삭제 가능한 입력 파일과 출력 파일
+  archive/legacy/              보존할 예전 파일
 ```
 
-필요한 폴더만 만드세요. 부트스트랩이 이 구조 전체를 만들거나 프로그램을 설치하지는 않습니다. 기록 위치와 Git 제외 규칙을 확인한 뒤 프로젝트 루트에서 아래 명령을 실행하면 설치용 폴더와 임시 폴더가 생깁니다.
+이 폴더와 프로그램은 부트스트랩이 생성하거나 설치하는 대상에 포함되지 않습니다. 기록 경로와 Git 제외 규칙을 확인합니다. PowerShell로 프로젝트 루트에서 임시 폴더를 만들려면 아래 명령을 실행합니다.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path .ai-agent-playbook/cache/tools, .ai-agent-playbook/tmp
 ```
 
-설치 전에 배포처와 버전을 확인하세요. `knowledge/project-tools.md`에 용도, 배포처, 버전, 설치 위치의 상대 경로, 재설치 명령과 확인 방법을 적어 두세요. 실행할 때는 이 프로젝트에 설치한 파일의 경로를 지정하세요. 인증 정보나 원본이 하나뿐인 자료는 설치·임시 폴더에 두지 마세요.
+설치 전에 배포처와 버전을 확인합니다. `knowledge/project-tools.md`에 용도, 배포처, 버전, 상대 설치 경로, 재설치 명령과 확인 방법을 적습니다. 실행할 때는 프로젝트에 설치한 파일 경로를 지정합니다. 인증 정보와 원본이 하나뿐인 자료는 임시 폴더 밖에 보관합니다.
 
-**왜 `archive/tools/`를 피하나요?** AAPB는 기록을 훑을 때 이름이 `cache`, `tmp`, `node_modules`, `.venv`인 폴더를 건너뜁니다. `archive/`나 `tools/`에 직접 설치하면 프로그램의 README나 package.json이 일반 검색에 나올 수 있습니다. 검색에서 빠져도 Git이나 백업 프로그램, 다른 앱은 여전히 파일을 읽을 수 있습니다. 백업 범위는 별도로 정하세요. 기존 프로그램은 새 위치에서 동작을 확인한 뒤에 옮기세요.
+기록 검색은 이름이 `cache`, `tmp`, `node_modules`, `.venv`인 폴더를 건너뜁니다. `archive/tools/`나 `tools/`에 설치하면 설치 파일의 README나 `package.json`이 일반 검색에 나올 수 있습니다. Git과 백업 도구 등은 각자의 제외 규칙을 적용합니다. 새 위치에서 동작을 확인한 뒤 기존 설치를 옮깁니다.
 
 ## 기존 기록 찾기
 
@@ -90,12 +100,14 @@ New-Item -ItemType Directory -Force -Path .ai-agent-playbook/cache/tools, .ai-ag
 aapb records status --json
 ```
 
-편집 전에 `playbook`과 `entrypoint`에서 기록 폴더와 시작 문서를 확인하세요.
+편집하기 전에 `playbook`과 `entrypoint`를 확인합니다.
 
-- **저장소가 여러 개인 경우** 등록한 저장소에서는 기본적으로 공통 기록을 읽습니다. 해당 저장소에 이미 있는 자체 기록을 보려면 `--record-source repo:<id>`를 지정하세요. 등록하지 않은 폴더는 자동으로 합류하지 않습니다.
-- **기존 기록 폴더를 찾을 때** `.ai-agent-playbook/`, `.ai-playbook/`, `ai-playbook/`을 인식합니다. 같은 위치에 둘 이상 있으면 자동으로 합치지 않으므로 어떤 폴더를 쓸지 먼저 정하세요.
-- **예전 자료가 많은 경우** `memory/`, `maps/`, `contracts/`, `workflows/`, `runtime/`에 있는 자료를 그대로 두고 필요한 링크부터 따라가세요. `records read`의 경로는 선택한 기록 폴더 안에서 시작합니다.
-- **START_HERE.md만 있는 경우** 기존 내용을 보호하기 위해 부트스트랩이 멈춥니다. `aapb records read --path START_HERE.md`로 내용을 읽으세요. [이전 계획을 확인](migration.ko.md)하거나 원문 옆에 검토한 CURRENT.md를 작성하세요. 기본 읽기와 검증에는 CURRENT.md가 필요합니다.
+| 상황 | 확인할 내용 |
+| --- | --- |
+| 여러 저장소가 있는 경우 | 등록된 저장소에서는 기본적으로 공통 기록을 읽습니다. 그 저장소에 이미 있는 개별 기록은 `--record-source repo:<id>`로 선택합니다. 작업 공간은 등록된 폴더에 적용됩니다. |
+| 기존 프로젝트의 기록 폴더를 찾을 때 | AAPB는 `.ai-agent-playbook/`, `.ai-playbook/`, `ai-playbook/`을 인식합니다. 같은 위치에 두 개 이상 있다면 사용할 폴더를 정한 뒤 진행합니다. |
+| 이전 버전의 자료가 있는 경우 | `memory/`, `maps/`, `contracts/`, `workflows/`, `runtime/`의 자료를 기존 위치에 둡니다. 관련 링크를 따라가거나 `records read`에 선택한 기록 폴더 기준 상대 경로를 지정합니다. |
+| `START_HERE.md`만 있는 경우 | 부트스트랩은 기존 인계 문서를 보호하기 위해 중단합니다. `aapb records read --path START_HERE.md`로 읽습니다. [이전을 미리 보거나](migration.ko.md) 검토한 `CURRENT.md`를 옆에 작성합니다. 기본 읽기와 검증에는 `CURRENT.md`가 필요합니다. |
 
 ## 인계 전에 링크 확인하기
 
@@ -103,6 +115,6 @@ aapb records status --json
 aapb records validate --json
 ```
 
-문서 구조와 링크, 관리 파일의 해시를 검사합니다. 변경된 파일에 직접 작성한 내용이 있을 수 있으니 먼저 열어 보세요. 기존 AGENTS.md에 링크가 있으면 설정 과정에서 그대로 둡니다. 경로가 오래됐거나 표시가 중복되거나 빠졌다면 직접 수정하세요.
+문서 구조, 링크, 관리 파일의 해시를 확인합니다. 불일치를 고치기 전에 파일에 직접 작성한 내용이 있는지 살펴봅니다. 초기 설정은 `AGENTS.md`에 이미 적힌 본문 링크를 보존합니다. 오래된 경로나 중복되거나 일부가 빠진 표시가 있으면 파일을 열어 직접 수정합니다.
 
-Markdown, 일반 텍스트, JSON, JSONL, YAML, TOML을 읽을 수 있습니다. 빠진 자료가 있으면 [검사 한도와 경고](record-responses.ko.md)를 확인하세요. 기록한 결정이 지금도 유효한지는 작업자가 확인해야 합니다.
+Markdown, 일반 텍스트, JSON, JSONL, YAML, TOML을 읽을 수 있습니다. 자료가 검색에서 빠졌다면 [검색 한도와 경고](record-responses.ko.md)를 확인합니다. 결정이 여전히 유효한지는 현재 프로젝트와 대조합니다.

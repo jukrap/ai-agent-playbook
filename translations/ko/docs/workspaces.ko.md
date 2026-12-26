@@ -1,16 +1,18 @@
-# 여러 저장소에서 공통 기록 사용하기
+<a name="여러-저장소에서-공통-기록-사용하기"></a>
 
-[전체 안내서](README.ko.md) · [English](../../../docs/workspaces.md)
+# 여러 저장소에서 공통 기록 사용
 
-**웹과 API가 한 저장소 안에 있나요?** [한 프로젝트 설정](commands.ko.md#초기화-옵션)으로 충분합니다. 서로 다른 저장소에서 같은 결정을 참조하고 각자의 검증 결과를 모아야 할 때 작업 공간을 쓰세요.
+[안내서 목록](README.ko.md) · [English](../../../docs/workspaces.md)
 
-[구성원 선택](#구성원-선택하기) · [공통 기록과 개별 기록](#기록과-코드를-따로-선택하기) · [등록과 해제](#등록-관리하기)
+작업 공간을 쓰면 등록된 저장소에서 `CURRENT.md`를 공유하고 결정과 검증 근거를 한 곳에 모을 수 있습니다. 한 저장소에서 작업한다면 [한 프로젝트 설정](commands.ko.md#초기화-옵션)을 사용합니다.
 
-## 한 작업을 이어받을 때
+[구성원 선택](#구성원-선택하기) · [기록 출처 선택](#기록과-코드를-따로-선택하기) · [등록 관리](#등록-관리하기)
 
-예를 들어 CSV로 내보낼 데이터가 0건이어도 첫 줄에 열 이름을 남기기로 했습니다. 공통 CURRENT.md에 이 결정을 적고, 열 이름을 확인한 API 테스트 결과를 연결하세요. 다음 작업은 웹에서 파일을 내려받아 확인하는 일입니다.
+<a name="한-작업을-이어받을-때"></a>
 
-아래 예시에서는 이미 있는 `apps/web`과 `services/api` 두 저장소만 공통 기록을 사용합니다. 상위 폴더는 Git 저장소가 아니어도 됩니다.
+## 기존 저장소 준비
+
+이 예시에서는 `apps/web/`과 `services/api/`가 공통 기록을 사용합니다. 설정 전에 두 저장소를 준비합니다. 상위 폴더인 `product/`는 Git 저장소 밖에 있어도 됩니다. `mobile/android/`와 `notes/`는 따로 등록하기 전까지 작업 공간에 포함되지 않습니다.
 
 ```text
 product/
@@ -22,7 +24,7 @@ product/
 
 ## 구성원 선택하기
 
-`product/`에서 아래 두 방법 중 **하나**를 선택하세요. 적용하면 `product/.ai-agent-playbook/`이 생깁니다. AAPB는 하위 저장소를 옮기거나 복제하지 않습니다. 사용할 저장소를 미리 준비하세요.
+`product/`에서 아래 두 방법 중 하나를 사용합니다. 적용하면 `product/.ai-agent-playbook/`이 생깁니다. 하위 저장소는 기존 위치에서 사용합니다.
 
 ### 화면에서 선택하기
 
@@ -30,21 +32,21 @@ product/
 aapb bootstrap --interactive --lang ko
 ```
 
-1. **여러 저장소 함께 쓰기**를 선택하고 상위 폴더와 기록 위치를 확인하세요.
-2. **저장소 찾기**를 선택하세요. `apps/web`과 `services/api`에서 각각 Space를 눌러 체크한 뒤 Enter를 누르세요. 체크한 폴더만 등록합니다.
-3. 두 구성원과 Git 제외 규칙, AGENTS.md 지침을 검토한 후 적용하세요. [2.1.0](versions/2.1.0.ko.md)에서는 기록 구성을 묻지 않고 공용 GUIDE.md 한 장을 만듭니다.
+1. **여러 저장소 함께 쓰기**를 선택하고 상위 폴더와 기록 경로를 확인합니다.
+2. **저장소 찾기**를 선택합니다. `apps/web`과 `services/api`에서 각각 Space를 눌러 체크한 뒤 Enter를 누릅니다. 체크한 폴더만 등록됩니다.
+3. 구성원, Git 제외 규칙과 `AGENTS.md` 변경 내용을 확인한 뒤 적용합니다. [2.1.0](versions/2.1.0.ko.md)부터는 기록 구성을 묻는 단계가 생략되고 공통 `GUIDE.md`가 생성됩니다.
 
-폴더가 보이지 않으면 다른 터미널에서 준비한 뒤 `r`로 다시 찾으세요. 자동 탐색은 범위에 제한이 있으며 링크와 정션을 건너뜁니다. 빈 작업 공간으로 먼저 시작하고 나중에 등록해도 됩니다. [키보드 조작](commands.ko.md#키보드-조작)도 참고하세요.
+자동 탐색은 범위가 제한되며 심볼릭 링크와 정션을 건너뜁니다. 폴더가 보이지 않으면 다른 터미널에서 준비하고 `r`을 눌러 다시 찾습니다. 빈 작업 공간을 만든 뒤 구성원을 등록할 수도 있습니다. [키보드 조작](commands.ko.md#키보드-조작)을 참고합니다.
 
 ### 경로를 직접 지정하기
 
-먼저 변경 내용을 확인하세요. 경로를 직접 쓰면 Git을 사용하지 않는 기존 폴더도 등록할 수 있습니다. 이 예시는 상위 폴더가 Git 저장소 밖에 있다고 가정하며 상위 AGENTS.md에 공통 기록 링크를 추가합니다. 지침을 유지하려면 `link`를 `preserve`로 바꾸세요.
+경로를 직접 지정하면 Git을 사용하지 않는 기존 폴더도 등록할 수 있습니다. 다음 예시는 상위 폴더가 Git 저장소 밖에 있다고 가정하고 상위 `AGENTS.md`에 공통 기록 링크를 추가합니다. 기존 지침을 보존하려면 `--agents preserve`를 사용합니다.
 
 ```sh
 aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang ko --dry-run
 ```
 
-미리 본 내용이 맞으면 적용하세요. 위 명령에서 바꾼 옵션이 있다면 아래에도 똑같이 반영하세요.
+미리보기 결과를 확인한 뒤 같은 옵션으로 적용합니다. 미리보기의 옵션을 바꿨다면 아래 명령에도 반영합니다.
 
 ```sh
 aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --exclude none --agents link --lang ko
@@ -57,70 +59,75 @@ aapb workspace list
 aapb workspace check
 ```
 
-`web`은 `apps/web`, `api`는 `services/api`로 표시되는지 확인하세요. ID는 폴더 이름으로 정해지므로 같은 이름이 여러 개라면 경로도 확인하세요. `notes/`와 `mobile/android/`는 아직 등록되지 않았습니다.
+`web`이 `apps/web`을, `api`가 `services/api`를 가리키는지 확인합니다. 같은 이름의 폴더가 여러 개라면 ID와 경로를 모두 확인합니다. 이 예시에서 등록되는 폴더는 위 두 곳입니다.
 
-`.ai-agent-playbook/workspace.json`에는 ID와 경로, 역할, 기존 개별 기록이 있다면 그 위치도 저장됩니다. bootstrap을 다시 실행해도 등록 목록은 유지됩니다. 하위 저장소에서 설정을 시작하면 상위 작업 공간을 설정할 수 있으므로 변경 대상부터 확인하세요.
+`.ai-agent-playbook/workspace.json`에는 ID, 상대 경로, 역할과 기존 개별 기록 경로가 있다면 그 위치가 저장됩니다. 초기 설정을 다시 실행해도 기존 등록 목록이 보존됩니다. 등록된 저장소에서 초기 설정을 실행하면 상위 작업 공간 설정이 열릴 수 있으므로 적용 전에 대상을 확인합니다.
 
 ## 기록과 코드를 따로 선택하기
 
-`product/`에서 실행해도, 등록한 구성원 폴더 안에서 실행해도 기본값은 공통 기록입니다. 등록된 작업 공간이 없으면 지정한 폴더에서 기록을 찾습니다.
+`product/`나 등록된 저장소 안에서 아래 명령을 실행합니다. 기본 출처는 공통 기록 폴더입니다. 등록된 작업 공간 밖에서는 선택한 프로젝트 경로에서 기록을 찾습니다.
 
 ```sh
 aapb records status --view repositories --json
 aapb records read --record-source workspace
 ```
 
-**공통 기록 중 web 관련 결정 찾기**
+| 옵션 | 동작 |
+| --- | --- |
+| `--record-source workspace` | 공통 기록 폴더를 선택합니다. |
+| `--repo web` | `web` 표시나 `repos/web/` 기록 경로를 기준으로 검색 결과를 좁힙니다. `repo:web`을 출처로 선택한 경우에도 해당 저장소의 기록을 인식합니다. |
+| `--record-source repo:web` | `web`의 기존 개별 기록을 선택합니다. 선택한 경로에 기록이 없으면 읽기 명령에서 오류가 납니다. |
 
-CURRENT.md에 연결된 근거부터 읽으세요. 찾는 결정이 없으면 공통 지식 문서에서 검색하세요.
+먼저 공통 `CURRENT.md`의 링크를 확인합니다. 웹과 관련된 결정을 찾을 때는 해당 결정에 쓰인 단어로 검색합니다.
 
 ```sh
-aapb records search --query "CSV" --path knowledge --repo web --record-source workspace
+aapb records search --query "session-expiry" --path knowledge --repo web --record-source workspace
 ```
 
-`--repo web`은 구성원 표시나 `repos/web/` 경로로 결과를 좁힙니다. `repo:web`을 기록 위치로 지정한 경우에도 해당 구성원의 기록을 인식합니다. 예전 기록에 구성원 표시가 없다면 `--repo web`을 빼세요. `repos/web/` 등 다른 경로까지 검색하려면 `--path knowledge`도 빼세요.
+저장소 표시가 없는 옛 문서까지 찾으려면 `--repo web`을 뺍니다. `repos/web/` 등 다른 경로도 검색하려면 `--path knowledge`를 뺍니다.
 
-**web 저장소 자체의 기록 열기**
-
-`apps/web/`에 이미 개별 기록과 CURRENT.md가 있을 때만 실행하세요. 구성원을 등록해도 하위 폴더에 기록 파일은 생기지 않습니다. 없는 기록 위치를 지정하면 오류가 납니다.
+구성원 자신의 `CURRENT.md`를 읽으려면 해당 저장소의 개별 기록을 선택합니다. 구성원을 등록하는 과정은 하위 저장소에 기록 파일을 만들지 않습니다.
 
 ```sh
 aapb records read --record-source repo:web
-aapb records search --record-source repo:web --query "CSV"
+aapb records search --record-source repo:web --query "session-expiry"
 ```
 
-[이전과 복구](migration.ko.md)를 진행할 때도 단계마다 같은 `--record-source`를 쓰세요. [MCP](mcp-permission-model.ko.md)에서는 네 도구에 `recordSource`를 쓸 수 있습니다. 구성원 목록은 상태 조회의 `view: "repositories"`로, 검색 결과 필터는 `repo`로 지정합니다. [기록 정리](durable-records.ko.md)와 [결과 이어 보기](record-responses.ko.md)도 참고하세요.
+[이전과 복구](migration.ko.md)의 모든 단계에서 같은 기록 출처를 지정합니다. [MCP](mcp-permission-model.ko.md)에서는 도구 네 개에 `recordSource`를 사용할 수 있습니다. 구성원 목록은 상태 조회의 `view: "repositories"`로, 검색 필터는 `repo`로 지정합니다. [일지와 결정 작성](durable-records.ko.md), [결과 이어 보기](record-responses.ko.md)도 참고합니다.
 
 ## 등록 관리하기
 
-`mobile/android/`를 추가하려면 `product/`에서 아래 명령으로 변경안을 확인하세요. 구성원마다 고유한 소문자 ID를 쓰고 단어는 하이픈으로 구분하세요. 작업 공간 안의 기존 폴더를 지정해야 합니다. 링크, 정션, 다른 구성원과 겹치는 경로는 등록할 수 없습니다.
+등록 명령은 `product/`에서 실행합니다. 구성원 ID는 소문자나 숫자로 시작하고 64자 이하여야 하며, 중복 없이 정합니다. 단어는 하이픈으로 구분합니다. 작업 공간 안에 있는 기존 폴더를 지정합니다. 링크, 정션, 중복 경로, 다른 구성원과 겹치는 경로는 등록할 수 없습니다.
+
+`mobile/android/` 등록을 먼저 미리 봅니다.
 
 ```sh
 aapb workspace add --id android --path mobile/android --role mobile --json
 ```
 
-제안된 경로와 ID가 맞으면 적용하세요.
+경로와 ID를 확인하고 적용한 뒤 등록 목록을 확인합니다.
 
 ```sh
 aapb workspace add --id android --path mobile/android --role mobile --apply --json
 aapb workspace list
 ```
 
-나중에 등록을 해제하려면 아래 명령으로 미리 보세요. 실제로 해제하려면 `--apply`를 붙여 다시 실행하세요. 코드와 기록은 그대로 남습니다.
+등록 해제는 아래 명령으로 미리 봅니다. 적용하려면 `--apply`를 추가해 다시 실행합니다. 등록만 해제되고 구성원의 코드와 기록은 보존됩니다.
 
 ```sh
 aapb workspace remove --id android --json
 ```
 
-`list`는 각 폴더의 사용 가능 여부와 경고를 표시합니다. `check`는 접근할 수 없는 구성원이 있으면 실패합니다. 두 명령 모두 읽기 전용입니다. 등록 정보를 바꾸기 전에 폴더가 이동했는지 확인하세요.
+`list`는 사용 가능 여부와 경고를 보여 줍니다. 구성원 폴더나 등록된 개별 기록 폴더가 누락되는 등 경고가 있으면 `check`가 실패합니다. 두 명령 모두 읽기 전용입니다. 등록 정보를 바꾸기 전에 폴더가 이동했는지 확인합니다.
 
 ## 코드와 Git 작업의 저장소 선택하기
 
-예시에서 API를 수정하려면 `services/api/`를 여세요. 코드를 바꾸기 전에 그 저장소의 지침, Git 루트, 브랜치, 로컬 변경과 원격 저장소를 확인하세요. 공통 기록을 읽었다고 해서 모든 저장소를 수정해도 되는 것은 아닙니다.
+이 예시에서 API를 고칠 때는 `services/api/`에서 작업합니다. 편집 전 해당 저장소의 지침, Git 루트, 브랜치, 로컬 변경과 원격 저장소를 확인합니다. 변경은 작업 범위에 포함된 저장소에 적용합니다.
 
-두 앱이 같은 폴더에서 작업한다면 CURRENT.md를 갱신할 담당자를 한 명으로 정하세요. 새 worktree에는 로컬 기록이 없을 수 있습니다. 대상과 기준 커밋, 로컬 변경, 다음 검사와 제약 중 공유해도 되는 내용만 요약해 넘기세요. 옮긴 곳에서 상태를 다시 확인하고 검증 결과를 담당자에게 전달하세요.
+공통 `CURRENT.md`를 편집할 담당자를 한 명 정합니다. 새 작업 트리에는 로컬 기록이 없을 수 있습니다. 대상, 기준 커밋, 로컬 변경, 다음 검사와 제약 중 공유 범위에 해당하는 내용을 전달합니다. 작업할 위치를 다시 확인하고 검증 결과를 담당자에게 전달합니다.
 
 ## 제외 규칙과 복구
 
-- 공통 기록이 하위 저장소 밖에 있으면 하위 저장소에 제외 규칙을 넣을 필요가 없습니다. 상위 폴더가 Git 저장소 안이라면 `none`을 선택하기 전에 [네 가지 제외 방식](commands.ko.md#초기화-옵션)을 확인하세요. AAPB가 이전에 만든 규칙 중 수정하지 않은 항목은 지워질 수 있습니다.
-- 구성원 변경 때 반환된 등록 목록 백업을 보관하세요. 되돌리기 전에는 그 뒤에 변경한 내용도 확인하세요. [초기 설정 복구](migration.ko.md)에는 제외 규칙이나 AGENTS.md를 바꿀 때 남긴 별도 복구 기록이 필요합니다. 등록 목록 백업을 대신 넣을 수 없습니다.
+- 공통 기록이 하위 저장소 밖에 있다면 하위 저장소의 제외 규칙을 바꿀 필요가 없습니다. 상위 폴더가 Git 저장소 안이라면 `none`을 선택하기 전에 [네 가지 제외 방식](commands.ko.md#초기화-옵션)을 확인합니다. `none`을 적용하면 AAPB가 추가한 규칙 중 수정하지 않은 항목이 제거될 수 있습니다.
+- 등록을 변경할 때 반환되는 `archive/`의 등록 목록 백업을 보관합니다. 현재 `workspace.json`과 비교하고 이후 변경을 보존하면서 필요한 항목을 직접 복원합니다. 복원 후 `aapb workspace check`를 실행합니다.
+- 제외 규칙이나 `AGENTS.md` 변경을 복구할 때는 별도의 [초기 설정 복구 기록](migration.ko.md#다른-종류의-복구-파일)을 사용합니다.

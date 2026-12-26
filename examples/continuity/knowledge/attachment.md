@@ -1,7 +1,16 @@
-# D-8 · Protect attachment privacy
+# Return 404 for another team's file
 
-**Accepted for the API and web client.** A signed-in user requesting another team’s file must get the same 404 as for a missing file. Distinct responses could reveal that an attachment exists. The web client must remove the stale link and show the same message in both cases.
+**Accepted decision D-8** applies to the download API and web client.
 
-This replaces the D-7 proposal to return 403 for another team’s file. Unauthenticated requests still receive 401.
+A signed-in user shouldn't be able to discover another team's files by comparing responses.
 
-See the [test observations](../worklogs/2026-12/trace.md) for the behavior checked so far.
+| Requested file | API response | Web client |
+| --- | --- | --- |
+| Missing | 404 | Remove the link and show the file-not-found message. |
+| Belongs to another team | 404 | Remove the link and show the same message. |
+
+We rejected the earlier proposal (D-7) to return 403 for another team's file. That would reveal that the file exists.
+
+Requests from signed-out users still return 401.
+
+[What the team verified](../worklogs/2026-12/trace.md)

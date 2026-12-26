@@ -1,30 +1,36 @@
 # Maintenance
 
-Before editing, check the project instructions, repository root, branch and working changes. Preserve unrelated work. Read code to establish current behavior and accepted specifications to establish intent. Update the Korean reading copies in the same change as the English source.
+Before editing, read the project instructions and confirm the repository root, branch, and working changes. Preserve unrelated work and existing worktrees. Check current behavior in the code and intended behavior in the accepted specification. Update the English source and Korean guide in the same change.
 
 ## Preserve the purpose of each document
 
-Before a major rewrite, follow the old paths a beginner, returning user and maintainer would take. Retain README branding and language navigation, beginner instructions, worked examples and recovery guidance. Update or link each topic from its former entrypoint. Explain retired features in [migration](migration.md) and [lifecycle](lifecycle.md) guidance. Keep old commands out of the current setup path.
+Follow the existing paths for a first-time user, a returning user, and a maintainer before a substantial rewrite. Keep the README branding and language navigation, beginner instructions, worked examples, and recovery steps. When moving a topic, leave a link from its former entry point. Route legacy commands and retired features through [migration](migration.md) and [lifecycle](lifecycle.md) guidance. Use current commands in setup instructions.
 
-Check the rules in copyable instructions, including reading order, file paths in code spans and assumptions about the agent. A relative link can resolve while the procedure it describes is wrong. Compare commands, limits, results and uncertainty in both languages. Follow the [translation policy](translation-policy.md) and read Korean prose for clarity.
+For instructions that readers copy into a project, verify the reading order, paths in code spans, and assumptions about the agent. Compare commands, limits, results, and unverified cases in both languages. Apply the [translation policy](translation-policy.md) and read the Korean prose as a standalone guide.
 
 ## Content placement
 
-- Keep root policies for other projects in `templates/agents`, current-state templates in `templates/project-playbook` and [worked examples](../examples/continuity/README.md) in `examples/`.
-- Use a fictional project to demonstrate how a new observation changes a decision. Do not copy private records, installation data, raw logs or backup files into public examples.
-- Keep project work in the existing local record location. Save evidence before updating CURRENT.md. Do not create a duplicate history or add private paths to tracked instructions.
+| Content | Location |
+| --- | --- |
+| Instructions to copy to another project's root | `templates/agents` |
+| Current-state templates | `templates/project-playbook` |
+| [Worked examples](../examples/continuity/README.md) | `examples/` |
+
+Use fictional projects to show how a new observation changes a decision. Keep private records, installation data, raw logs, and backups out of public examples. Keep repository work in the established local record location. Save evidence first, then update `CURRENT.md`. Keep a single history and leave private paths out of tracked instructions.
 
 ## Version history
 
-When changing the version in `package.json`, add `docs/versions/<version>.md` and `translations/ko/docs/versions/<version>.ko.md`. Put the exact version in both page titles. Link each page and its [version index](versions/README.md) in both directions.
+When changing the version in `package.json`, add `docs/versions/<version>.md` and `translations/ko/docs/versions/<version>.ko.md`. Put the exact version in both page titles. Link each guide from its language's [version index](versions/README.md) and link back from the guide.
 
-Summarize user-visible changes in the [changelog](../CHANGELOG.md). On the version page explain who needs to act, how to check the installed version and how to recover. Mark an unpublished candidate clearly. Keep older guidance tied to the version it describes.
+Summarize user-visible changes in the [changelog](../CHANGELOG.md). Use the version guide to explain who needs to act, how to check the installed version, and how to recover. Mark unpublished candidates and keep historical instructions tied to their releases.
 
-Run `npm run validate:versions` to check the current version, page pairs and index links. Run `npm run validate:archive` to check that the same guides ship in the package. Both run under `npm run validate:all`.
+Run `npm run validate:versions` to verify the current version, guide pairs, and index links. Run `npm run validate:archive` to check that the guides ship in the package. Both checks are part of `npm run validate:all`.
 
 ## Verification after a coherent change
 
-In a fresh checkout, run `npm ci --ignore-scripts --no-audit --no-fund` to install the locked development dependencies. This replaces the checkout's dependency directory. Commit deliberate dependency or version updates in `package.json` and `package-lock.json` together. For integrated changes on Windows, run these checks.
+In a fresh checkout, run `npm ci --ignore-scripts --no-audit --no-fund` to install the locked development dependencies. This replaces the checkout's dependency directory. Commit deliberate dependency and version updates in `package.json` and `package-lock.json` together.
+
+Run the npm checks on Windows or Linux for an integrated change. On Windows, also run the three PowerShell checks from the checkout.
 
 ```powershell
 npm run check
@@ -36,20 +42,20 @@ npm run validate:all
 .\scripts\sync-skills.ps1 -WhatIf
 ```
 
-The npm checks also run on Linux. The PowerShell skill helpers guard against reintroducing retired content and confirm that no synchronization takes place. AAPB 2 does not install, update or remove existing 1.x skills. Preserve the old installation if you need to inspect it.
+The PowerShell helpers check for retired assets and preview the no-op sync. AAPB 2 leaves existing 1.x skill installations untouched. Preserve any old installation you need to inspect.
 
-Use focused checks for follow-up documentation edits. Repeat behavioral tests when behavior changes, a check fails or an assumption remains unverified. Run the [beginner walkthrough](quick-start.md) and changed examples in an isolated folder. Review command output and presentation in both languages.
+Use focused checks for a documentation-only follow-up. Repeat behavioral tests when behavior changes, a check fails, or an assumption remains unverified. Run the [beginner walkthrough](quick-start.md) and changed examples in an isolated folder, then review their output and presentation in both languages.
 
-When changing records or setup, include existing editable files, registered workspace members, path limits, interrupted writes and conflicting edits. Preview [migration](migration.md) separately. On disposable copies, check that unchanged files survive byte for byte and that rollback refuses to overwrite later edits. Keep Markdown and JSON in LF as declared by `.gitattributes`. Never adjust ownership hashes or normalize user files to hide a mismatch.
+For changes that affect records or setup, include existing editable files, registered workspace members, path limits, interrupted writes, and edit conflicts. Preview [migration](migration.md) separately. On disposable copies, compare files that should remain untouched byte for byte and confirm that rollback refuses to overwrite a later edit. Keep Markdown and JSON in LF as specified by `.gitattributes`. Investigate mismatches before changing anything. Preserve ownership hashes and user file line endings.
 
 ## Package and public artifacts
 
-Keep Node ESM, the `ai-agent-playbook` package and primary executable, and the `aapb` alias. Both commands share one entrypoint. Test core record operations without third-party runtime packages. In a separate installation, supply the optional peers `@modelcontextprotocol/sdk` and `zod` and exercise the [MCP server](mcp-permission-model.md) over stdio. Development dependencies in the checkout can mask a missing package.
+Keep Node ESM, the `ai-agent-playbook` package and primary executable, and the `aapb` alias. Both commands use the same entry point. Test core record operations without third-party runtime packages. In a separate installation, add the optional peers `@modelcontextprotocol/sdk` and `zod`, then exercise the [MCP server](mcp-permission-model.md) over stdio. A successful run from the checkout can pick up development dependencies.
 
-Inspect the actual npm archive with the [local package walkthrough](demo.md). Check the file list, linked guides, localized examples, images, Markdown links and HTML `src` and `href` paths. Keep private records, credentials, raw logs, backups, test installs and retired engines out of the archive. Investigate failures before changing validation rules. Preserve version-specific evidence and report what was tested on the current candidate.
+Inspect the actual npm archive using the [local package walkthrough](demo.md). Verify the file list, linked guides, localized examples, images, Markdown links, and HTML `src` and `href` paths. Exclude private records, credentials, raw logs, backups, test installations, and retired engines. Investigate failures before changing validation rules. Preserve release-specific evidence and report the checks run on the candidate.
 
 ## Git and release records
 
-Use Conventional Commits with type and scope in the user's working language. For substantive changes include the purpose, behavior, limits and actual verification. Stage only related paths, review the staged diff and respect hooks.
+Use Conventional Commits with a type and scope in the user's working language. For a substantive change, include the purpose, behavior, limits, and actual verification. Stage only related paths, review the staged diff, and respect hooks.
 
-Treat a commit, push, PR, merge, npm publication and local installation as distinct actions. Follow the user's authorization for each and report the actual outcome. See the [publishing checklist](publishing-checklist.md).
+A commit, push, pull request, merge, npm publication, and local installation each require their own authorization. Follow the user's authorization and report what happened. See the [publishing checklist](publishing-checklist.md).

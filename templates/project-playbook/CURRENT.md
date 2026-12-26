@@ -1,15 +1,15 @@
 # Current state
 
-Open `GUIDE.md` only when you need help choosing where to save a record.
+Replace these prompts with a short note. Use `GUIDE.md` to choose where to save longer records.
 
 ## Goal and scope
 
-Name the outcome, the affected component and any constraint that changes the work.
+Describe the intended result, what you may change and any constraints.
 
 ## Verified state
 
-Lead with the current decision and what you observed. Link the evidence. Separate what was configured from what ran and what remains untested.
+Summarize the active decision and link to its source. List the checks you ran and their results. Flag anything configured but untested.
 
-## Next check
+## Next step
 
-What should the next person try, and what result would confirm it? If blocked, name the missing input. Replace these prompts and omit sections you do not need.
+Name the next task and how to tell when it's done. If you're blocked, say what you need. Omit unused sections.

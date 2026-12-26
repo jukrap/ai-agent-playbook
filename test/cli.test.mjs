@@ -249,6 +249,7 @@ test('plain records output keeps scan warnings, issue details, scope and exact c
   assert.equal(invalid.code, 1);
   assert.match(invalid.out, /missing-link.*absent\.md/);
   assert.match(invalid.out, /Incomplete scan/);
+  assert.match(invalid.out, /Record validation incomplete/);
   assert.match((await records('validate', '--view', 'warnings')).out, /big\.md/);
   assert.deepEqual(await treeSnapshot(root), before);
 });
@@ -307,11 +308,75 @@ test('plain migration includes the recovery path and preserves later-edit confli
   await writeFile(path.join(pb, 'START_HERE.md'), 'original');
   const preview = await cli(['migrate'], root);
   assert.match(preview.out, /Preview[\s\S]*CURRENT\.md/);
+  assert.match(preview.out, /creates a recovery file in archive\//);
+  assert.match(preview.out, /After applying, review/);
   const applied = await cli(['migrate', '--apply'], root);
+  assert.match(applied.out, /Review CURRENT\.md against START_HERE\.md/);
+  assert.doesNotMatch(applied.out, /After applying/);
+  const validation = await cli(['records', 'validate'], root);
+  assert.equal(validation.code, 0);
+  assert.match(validation.out, /Review CURRENT\.md/);
+  const repeat = await cli(['migrate'], root);
+  assert.match(repeat.out, /Review CURRENT\.md/);
+  assert.doesNotMatch(repeat.out, /creates a recovery file/);
   const backup = applied.out.match(/--backup (archive\/[^\s]+)/)[1];
   await writeFile(path.join(pb, 'CURRENT.md'), 'newer change');
   const rollback = await cli(['migrate', 'rollback', '--backup', backup, '--apply'], root);
   assert.equal(rollback.code, 1);
   assert.match(rollback.out, /Conflict[\s\S]*CURRENT\.md.*preserved/);
   assert.equal(await readFile(path.join(pb, 'CURRENT.md'), 'utf8'), 'newer change');
+});
+
+test('status points to old decisions without changing the working search scope', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  const records = (...args) => cli(['records', ...args], root);
+  await mkdir(path.join(pb, 'memory/decisions'), { recursive: true });
+  await writeFile(path.join(pb, 'CURRENT.md'), 'Next check');
+  await writeFile(path.join(pb, 'memory/decisions/index.json'), '{}');
+  assert.equal((await records('status', '--json')).value.legacyDecisionPath, undefined);
+  await writeFile(path.join(pb, 'memory/decisions/design.md'), '정적 배포');
+  assert.equal((await records('status', '--json')).value.legacyDecisionPath, 'memory/decisions');
+  assert.match((await records('status')).out, /--path memory\/decisions/);
+  const query = ['search', '--query', '정적 배포'];
+  const working = await records(...query, '--scope', 'working');
+  assert.match(working.out, /0 matching lines/);
+  assert.match(working.out, /without --scope working/);
+  assert.doesNotMatch(working.out, /design\.md/);
+  assert.match((await records(...query, '--path', 'memory/decisions')).out, /design\.md/);
+});
+
+test('managed edits remain failures and are counted separately across issue pages', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  await mkdir(pb);
+  await writeFile(path.join(pb, 'CURRENT.md'), 'See [note](missing.md)');
+  await writeFile(path.join(pb, '.ai-agent-playbook-install.json'), JSON.stringify({ files: { 'CURRENT.md': '0'.repeat(64) } }));
+  const args = ['records', 'validate', '--page-size', '1'];
+  const result = await cli(args, root);
+  assert.equal(result.code, 1);
+  assert.match(result.out, /Managed files with edits: 1 · Other issues: 1/);
+  const { value } = await cli([...args, '--json'], root);
+  assert.equal(value.ok, false);
+  assert.equal(value.scan.complete, true);
+  assert.equal(value.issues.length, 1);
+  assert.equal(value.issueCount, 2);
+  assert.equal(value.issueCounts['managed-modified'], 1);
+  assert.equal(value.reviewPending, undefined);
+});
+
+test('an incomplete first-line review marker needs attention even when no files change', async (t) => {
+  const root = await fixture(t), pb = path.join(root, '.ai-agent-playbook');
+  const note = '<!-- aapb-review: unfinished\n# Notes\n';
+  await mkdir(pb);
+  await writeFile(path.join(pb, 'CURRENT.md'), note);
+  for (const args of [['records', 'validate'], ['migrate'], ['migrate', '--apply']]) {
+    const { code, value } = await cli([...args, '--json'], root);
+    assert.equal(code, 0);
+    assert.equal(value.reviewMarkerInvalid, true);
+    assert.equal(value.reviewPending, undefined);
+    assert.equal(value.writes, false);
+    const { out } = await cli(args, root);
+    assert.match(out, /Invalid review marker.*CURRENT\.md/);
+    assert.doesNotMatch(out, /No changes needed/);
+  }
+  assert.equal(await readFile(path.join(pb, 'CURRENT.md'), 'utf8'), note);
 });

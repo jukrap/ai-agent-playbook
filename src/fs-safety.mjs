@@ -18,6 +18,34 @@ export function relativePath(value) {
   }
   return normalized;
 }
+// OS messages can include absolute paths. Only the caller knows which record
+// was selected. A project or an ancestor can share a legacy records folder name.
+export function recordErrorMessage(error, relative = undefined) {
+  let reason = String(error.message);
+  if (error instanceof SyntaxError) reason = 'Invalid JSON record.';
+  else if (error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' && error instanceof TypeError) reason = 'Invalid UTF-8 text.';
+  else if (error.syscall || (error.path && error.code)) {
+    switch (error.code) {
+      case 'ENOENT': reason = 'File or directory not found.'; break;
+      case 'EACCES': case 'EPERM': reason = 'Permission denied.'; break;
+      case 'ENOTDIR': reason = 'A path component is not a directory.'; break;
+      case 'EISDIR': reason = 'Expected a file, found a directory.'; break;
+      default: reason = 'File access failed.';
+    }
+    if (error.code) reason += ' (' + error.code + ')';
+  }
+  // Reserve room for the reason and keep the filename on long paths.
+  const limit = 1024, separator = ' · ';
+  if (reason.length > limit) return reason.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '') + '…';
+  const room = limit - reason.length - separator.length;
+  if (!relative || room < 2) return reason;
+  try { relative = relativePath(relative); } catch { return reason; }
+  if (relative.length > room) relative = '…' + relative.slice(1 - room).replace(/^[\uDC00-\uDFFF]/, '');
+  return relative + separator + reason;
+}
+export function recordFileError(error, relative) {
+  return Object.assign(new Error(recordErrorMessage(error, relative), { cause: error }), { code: error.code });
+}
 export async function statOrNull(file) {
   try { return await lstat(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
 }
@@ -28,7 +56,7 @@ export async function noLinks(file) {
     current = path.join(current, part);
     const st = await statOrNull(current);
     if (!st) return;
-    if (st.isSymbolicLink()) throw new Error('Refusing a symbolic link or junction: ' + current);
+    if (st.isSymbolicLink()) throw Object.assign(new Error('Refusing a symbolic link or junction.'), { path: current });
   }
 }
 export async function projectRoot(target) {
@@ -45,13 +73,16 @@ export async function safePath(root, relative) {
   return file;
 }
 export async function readBytes(file, maxBytes = 1_000_000) {
+  const sizeError = (size) => Object.assign(new Error(`File size ${size} bytes exceeds the read limit of ${maxBytes} bytes.`), { path: file });
   await noLinks(file);
   const before = await lstat(file);
-  if (!before.isFile() || before.size > maxBytes) throw new Error('Expected a bounded regular file: ' + file);
+  if (!before.isFile()) throw Object.assign(new Error('Expected a regular file.'), { path: file });
+  if (before.size > maxBytes) throw sizeError(before.size);
   const handle = await open(file, constants.O_RDONLY);
   try {
     const opened = await handle.stat();
-    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino || opened.size > maxBytes) throw new Error('File changed during inspection.');
+    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) throw Object.assign(new Error('File changed during inspection.'), { path: file });
+    if (opened.size > maxBytes) throw sizeError(opened.size);
     const buffer = Buffer.alloc(maxBytes + 1);
     let size = 0;
     while (size <= maxBytes) {
@@ -59,7 +90,7 @@ export async function readBytes(file, maxBytes = 1_000_000) {
       if (!read.bytesRead) break;
       size += read.bytesRead;
     }
-    if (size > maxBytes) throw new Error('File exceeds the read limit.');
+    if (size > maxBytes) throw sizeError('at least ' + size);
     return buffer.subarray(0, size);
   } finally { await handle.close(); }
 }
@@ -70,6 +101,15 @@ export async function readText(file, maxBytes = 1_000_000) {
 }
 export async function readJson(file, maxBytes = 1_000_000) {
   return JSON.parse(await readText(file, maxBytes));
+}
+export async function readOptionalJson(root, relative, maxBytes) {
+  try {
+    const file = await safePath(root, relative);
+    if (!await statOrNull(file)) return undefined;
+    const value = await readJson(file, maxBytes);
+    if (value === null) throw new Error('Expected a record object, found null.');
+    return value;
+  } catch (error) { throw recordFileError(error, relative); }
 }
 export async function writeAtomic(file, content, { exclusive = false, beforeReplace = undefined } = {}) {
   if (exclusive && beforeReplace !== undefined) throw new Error('beforeReplace is only available for replacement writes.');

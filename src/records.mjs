@@ -1,11 +1,13 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { safePath, statOrNull, noLinks, readJson, readBytes, sha256, relativePath } from './fs-safety.mjs';
+import { reviewState } from './migration.mjs';
+import { safePath, statOrNull, noLinks, readOptionalJson, readBytes, sha256, relativePath, recordErrorMessage, recordFileError } from './fs-safety.mjs';
 import { DEFAULT_CONTENT_CHARS, MAX_CONTENT_CHARS, fitsResponse, integerLimit, pagingError, scopeHash, cursorAt, readCursor, pageItems, textBoundary } from './record-paging.mjs';
 import { resolveRecordContext } from './workspace.mjs';
 import { parseRecordMetadata, classifyRecordPath, readRecordHeader, recordMonth, worklogDirectory } from './record-authoring.mjs';
 
 export { PLAYBOOK_NAMES } from './workspace.mjs';
+export { recordErrorMessage };
 const MARKER = '.ai-agent-playbook-install.json';
 const MAX_ENTRIES = 2000;
 const MAX_UNSUPPORTED_FILES = 10000;
@@ -25,6 +27,7 @@ function managedFiles(marker, playbookName) {
   if (!Array.isArray(marker?.files)) return marker?.files ?? {};
   const result = {};
   for (const entry of marker.files) {
+    if (entry === null) throw new Error('Invalid file entry in installation metadata.');
     const original = entry.path ?? entry.relativePath;
     if (typeof original !== 'string' || !original.startsWith(playbookName + '/')) continue;
     result[original.slice(playbookName.length + 1)] = entry.sourceHash;
@@ -59,14 +62,11 @@ async function normalizeFilters(filters, playbook) {
   }
   selected.logRoots = ['worklogs', 'workflows/worklogs'];
   if (playbook.exists) {
-    const file = await safePath(playbook.directory, 'manifest.json');
-    if (await statOrNull(file)) {
-      const manifest = await readJson(file, MAX_FILE_BYTES);
-      if (manifest.recordPaths?.worklogs) {
-        const custom = relativePath(manifest.recordPaths.worklogs);
-        if (custom.split('/').some((part) => SKIP_DIRS.has(part.toLowerCase()) || part.startsWith('.'))) throw new Error('Unsafe configured worklog path.');
-        if (!selected.logRoots.includes(custom)) selected.logRoots.push(custom);
-      }
+    const manifest = await readOptionalJson(playbook.directory, 'manifest.json', MAX_FILE_BYTES);
+    if (manifest !== undefined && manifest.recordPaths?.worklogs) {
+      const custom = relativePath(manifest.recordPaths.worklogs);
+      if (custom.split('/').some((part) => SKIP_DIRS.has(part.toLowerCase()) || part.startsWith('.'))) throw new Error('Unsafe configured worklog path.');
+      if (!selected.logRoots.includes(custom)) selected.logRoots.push(custom);
     }
   }
   return selected;
@@ -145,7 +145,8 @@ async function inspectRecords(pb, filters = {}) {
         if (!parseRecordMetadata(header.text)?.repos?.includes(filters.repo)) { filteredFiles++; continue; }
       }
       if (info?.size > MAX_SCAN_BYTES - bytes) {
-        warnings.push(warning(relative, 'scan-byte-limit', 'Aggregate text inspection limit reached.'));
+        const fileLimit = info.size > MAX_FILE_BYTES ? ` The file read limit is ${MAX_FILE_BYTES} bytes.` : '';
+        warnings.push(warning(relative, 'scan-byte-limit', `File size ${info.size} bytes exceeds the ${MAX_SCAN_BYTES - bytes} bytes remaining in the scan.${fileLimit}`));
         stopped = true; break;
       }
       const content = await readBytes(file, Math.min(MAX_FILE_BYTES, MAX_SCAN_BYTES - bytes));
@@ -154,7 +155,7 @@ async function inspectRecords(pb, filters = {}) {
       if (content.includes(0)) throw new Error('Binary files are not text records.');
       const text = new TextDecoder('utf-8', { fatal: true }).decode(content).replace(/^\uFEFF/, '');
       documents.push({ relative, text });
-    } catch (e) { warnings.push(warning(relative, 'unreadable-record', e.message)); }
+    } catch (e) { warnings.push(warning(relative, 'unreadable-record', recordErrorMessage(e))); }
   }
   const scan = { ...scanSummary(data), complete: !data.limited && !stopped && !warnings.length,
     inspectedFiles: documents.length, inspectedBytes: bytes, inspectedHeaders, filteredFiles, uninspectedFiles: data.records.length - documents.length - filteredFiles };
@@ -167,12 +168,13 @@ function contextMetadata(pb) {
 export async function playbookStatus({ target, view = 'summary', pageSize, maxChars, cursor, recordSource = undefined }) {
   if (!['summary', 'records', 'warnings', 'repositories'].includes(view)) throw new Error('Status view must be summary, records, warnings or repositories.');
   const pb = await locatePlaybook(target, recordSource), data = await inventory(pb);
-  let layout = pb.exists ? 'legacy' : 'missing', manifest = null;
-  if (pb.exists && await statOrNull(path.join(pb.directory, 'manifest.json'))) {
-    manifest = await readJson(await safePath(pb.directory, 'manifest.json'), MAX_FILE_BYTES);
-    layout = manifest.layoutKind ?? 'legacy';
-  }
+  const manifest = pb.exists ? await readOptionalJson(pb.directory, 'manifest.json', MAX_FILE_BYTES) : undefined;
+  const layout = manifest === undefined ? (pb.exists ? 'legacy' : 'missing') : manifest.layoutKind ?? 'legacy';
+  // Reuse the inventory so scoped searches never probe other directories.
+  const legacyDecisionPath = 'memory/decisions';
+  const legacy = data.records.some((name) => pathKey(name).startsWith(legacyDecisionPath + '/') && /\.md$/i.test(name));
   const metadata = report('aapb.status', {
+    ...(legacy ? { legacyDecisionPath } : {}),
     exists: pb.exists, playbook: pb.name, layout, view, ...contextMetadata(pb),
     entrypoint: data.records.includes('CURRENT.md') ? 'CURRENT.md' : data.records.includes('START_HERE.md') ? 'START_HERE.md' : null,
     recordCount: data.records.length, warnings: warningSummary(data.warnings), scan: scanSummary(data), complete: !data.limited && !data.warnings.length,
@@ -182,16 +184,21 @@ export async function playbookStatus({ target, view = 'summary', pageSize, maxCh
   if (view === 'repositories') return pageItems({ items: pb.workspace?.config.repositories.map((repo) => ({ ...repo, recordSource: 'repo:' + repo.id })) ?? [], key: 'repositories', metadata,
     scope: scopeHash({ kind: 'aapb.repositories', root: pb.directory, recordSource: pb.recordSource, hash: pb.workspace?.hash ?? null }), cursor, pageSize, maxChars });
   return pageItems({ items: view === 'records' ? data.records : data.warnings, key: 'items', metadata,
-    scope: scopeHash({ root: pb.directory, kind: metadata.kind, view, manifest, records: data.records, warnings: data.warnings }), cursor, pageSize, maxChars });
+    scope: scopeHash({ root: pb.directory, kind: metadata.kind, view, manifest: manifest ?? null, records: data.records, warnings: data.warnings }), cursor, pageSize, maxChars });
 }
 export async function playbookRead({ target, path: recordPath = 'CURRENT.md', startLine, endLine, maxChars, cursor, recordSource = undefined }) {
   const pb = await locatePlaybook(target, recordSource);
   if (!pb.exists) throw new Error('No playbook exists; bootstrap only when this project needs records.');
   const relative = relativePath(recordPath);
   if (!TEXT_EXTENSIONS.has(path.extname(relative).toLowerCase())) throw new Error('Only text records can be read.');
-  const bytes = await readBytes(await safePath(pb.directory, relative), MAX_FILE_BYTES);
-  if (bytes.includes(0)) throw new Error('Binary files are not text records.');
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+  let bytes, text;
+  try {
+    bytes = await readBytes(await safePath(pb.directory, relative), MAX_FILE_BYTES);
+    if (bytes.includes(0)) throw new Error('Binary files are not text records.');
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+  } catch (error) {
+    throw recordFileError(error, relative);
+  }
   const hash = sha256(bytes), scope = scopeHash({ root: pb.directory, kind: 'aapb.read', path: relative, hash });
   const cap = integerLimit(maxChars, DEFAULT_CONTENT_CHARS, MAX_CONTENT_CHARS);
   const offsets = [0];
@@ -290,7 +297,8 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
   let issuesLimited = false;
   const addIssue = (issue) => { if (issues.length < 10000) issues.push(issue); else issuesLimited = true; };
   if (!pb.exists) addIssue({ path: pb.name, code: 'missing', message: 'No playbook found.' });
-  if (pb.exists && !data.documents.some((d) => d.relative === 'CURRENT.md')) addIssue({ path: 'CURRENT.md', code: 'missing-entrypoint', message: 'A readable current-state entrypoint is missing.' });
+  const current = data.documents.find((d) => d.relative === 'CURRENT.md');
+  if (pb.exists && !current) addIssue({ path: 'CURRENT.md', code: 'missing-entrypoint', message: 'A readable current-state entrypoint is missing.' });
   for (const { relative, text } of data.documents) {
     if (issuesLimited) break;
     if (relative.endsWith('.json')) {
@@ -316,6 +324,7 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
   const markerFile = path.join(pb.directory, MARKER);
   let markerHash = null;
   if (pb.exists && await statOrNull(markerFile)) {
+    let managedName;
     try {
       const markerBytes = await readBytes(markerFile, Math.min(MAX_FILE_BYTES, MAX_SCAN_BYTES - data.scan.inspectedBytes));
       data.scan.inspectedBytes += markerBytes.length;
@@ -326,6 +335,7 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
         if (issuesLimited) break;
         const hash = typeof expected === 'string' ? expected : expected?.sourceHash;
         if (!hash) continue;
+        managedName = name;
         const file = await safePath(pb.directory, name);
         if (!await statOrNull(file)) addIssue({ path: name, code: 'managed-missing', message: 'Managed file is missing.' });
         else {
@@ -337,12 +347,13 @@ export async function playbookValidate({ target, view = 'issues', pageSize, maxC
           if (actual !== hash) addIssue({ path: name, code: 'managed-modified', message: 'Preserved user modification; do not overwrite.' });
         }
       }
-    } catch (e) { data.scan.complete = false; addIssue({ path: MARKER, code: 'invalid-marker', message: String(e.message).slice(0, 1024) }); }
+    } catch (e) { data.scan.complete = false; addIssue(warning(MARKER, 'invalid-marker', recordErrorMessage(e, managedName))); }
   }
   if (issuesLimited) { data.scan.complete = false; data.warnings.push(warning('', 'issue-limit', 'Validation issue limit reached; inspect source files directly.')); }
   const counts = {};
   for (const issue of issues) counts[issue.code] = (counts[issue.code] ?? 0) + 1;
   const metadata = report('aapb.validate', { ok: issues.length === 0 && data.scan.complete, view, ...contextMetadata(pb), issueCount: issues.length, issueCounts: counts,
+    ...(current ? reviewState(current.text) : {}),
     warnings: warningSummary(data.warnings), scan: data.scan, complete: data.scan.complete, configurationOnly: true, runtimeVerified: false });
   if (view === 'summary') { if (cursor !== undefined) throw new Error('A summary does not accept a cursor.'); return metadata; }
   return pageItems({ items: view === 'issues' ? issues : data.warnings, key: 'issues', metadata,

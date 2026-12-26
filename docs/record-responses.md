@@ -71,6 +71,14 @@ Keep the project, record source, view, query, scope and filters unchanged. For `
 
 ## Check which records were searched
 
+In [2.3.0](versions/2.3.0.md), `records status` and `aapb_status` include `legacyDecisionPath` when the inventory finds Markdown under `memory/decisions/`. A complete `working` search can still miss those files. To look for an older decision, start a new search without `--scope working` or the old cursor.
+
+`records validate` and `aapb_validate` return `reviewPending: true` for a review marker on the first line of `CURRENT.md`. A malformed marker with the expected prefix produces `reviewMarkerInvalid: true` instead. Neither flag affects the validation outcome.
+
+```sh
+aapb records search --query "authentication" --path memory/decisions
+```
+
 With `records search --scope working` or `aapb_search` with `"scope":"working"`, look for two top-level fields in the response. For example, a project using the default worklog folder returns these fields alongside the search results.
 
 ```json

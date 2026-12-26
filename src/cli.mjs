@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { safePath, projectRoot } from './fs-safety.mjs';
-import { playbookStatus, playbookSearch, playbookRead, playbookValidate } from './records.mjs';
+import { playbookStatus, playbookSearch, playbookRead, playbookValidate, recordErrorMessage } from './records.mjs';
 import { PACKAGE_VERSION } from './version.mjs';
 import { help, helpTopic, unknownCommand } from './cli-help.mjs';
 import { formatOutcome, plain } from './cli-output.mjs';
@@ -147,10 +147,11 @@ export async function runCli(argv, io = {}) {
     else stdout.write(formatOutcome(result, flags));
     return result.ok === false ? 1 : 0;
   } catch (error) {
-    if (argv.includes('--json')) stdout.write(JSON.stringify({ schemaVersion: 2, ok: false, kind: 'error', code: error.code, message: error.message }) + '\n');
+    const message = ['records', 'mcp', 'migrate'].includes(args[0]) ? recordErrorMessage(error) : error.message;
+    if (argv.includes('--json')) stdout.write(JSON.stringify({ schemaVersion: 2, ok: false, kind: 'error', code: error.code, message }) + '\n');
     else {
       const topic = helpTopic(args);
-      stderr.write(plain(error.message) + '\nTry aapb ' + (topic ? topic + ' ' : '') + '--help.\n');
+      stderr.write(plain(message) + '\nTry aapb ' + (topic ? topic + ' ' : '') + '--help.\n');
     }
     return 1;
   }

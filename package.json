@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-playbook",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Portable Markdown project records, workspaces, safe migration and optional read-only MCP tools.",
   "type": "module",
   "license": "MIT",

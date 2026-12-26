@@ -40,7 +40,13 @@ aapb migrate --json
 
 이전 버전의 `migrate layout` 하위 명령은 종료되었습니다. 작업 일지, 참고 자료, 메모와 기존 `START_HERE.md`, `GUIDE.md`는 보존됩니다.
 
+[2.3.0](versions/2.3.0.ko.md)에서 `backupPlanned: true`는 적용할 때 `archive/`에 복구 파일도 만든다는 뜻입니다. 파일을 쓴 뒤에는 `backup`에서 실제 경로를 확인하세요. `reviewPending: true`는 새 초안을 만들 예정이거나 기존 `CURRENT.md`에 검토 표시가 남아 있다는 뜻입니다.
+
+`reviewMarkerInvalid: true`가 나오면 `CURRENT.md` 첫 줄의 검토 표시가 불완전합니다. 원문과 초안을 대조한 뒤 표시를 바로잡으세요. 이 경우 `migrate --apply`도 파일을 바꾸지 않습니다. 이 표시만으로 검증이 실패하거나 종료 코드가 바뀌지는 않습니다.
+
 ## 2. 검토한 변경 적용하기
+
+먼저 `aapb records validate --json`을 실행하고 비교할 결과를 비공개로 보관하세요. `page.nextCursor`에 값이 있으면 [마지막 페이지까지](record-responses.ko.md) 확인합니다. `managed-modified`는 설치 당시와 파일 내용이 다르다는 뜻입니다. 어떤 내용을 편집했는지 확인한 뒤 진행하세요.
 
 숨김 파일과 Git에서 제외한 파일을 포함해 기록 폴더 전체를 백업합니다. 먼저 별도 사본에서 연습합니다. 검증과 쓰기 사이에 파일이 바뀔 수 있으므로 이전이나 복구를 적용하는 동안 다른 편집을 멈춥니다.
 
@@ -56,6 +62,8 @@ aapb migrate --apply --json
 aapb records read
 aapb records validate --json
 ```
+
+이전 전후의 검증 결과에서 `path`와 `code`를 대조합니다. 예를 들어 같은 파일 네 개에서 `managed-modified`가 다시 나오고 `missing-link`가 한 건 추가됐다면, 네 파일의 편집 내용은 보존하고 새로 보고된 링크를 조사하세요. 경고가 나온 경로도 비교합니다. 어느 한쪽이라도 검사가 불완전하면 나머지 기록에 변화가 없다고 단정할 수 없습니다.
 
 복구를 연습하고 있다면 파일을 편집하기 전에 4단계로 진행합니다.
 

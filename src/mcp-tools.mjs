@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { playbookStatus, playbookSearch, playbookRead, playbookValidate } from './records.mjs';
+import { playbookStatus, playbookSearch, playbookRead, playbookValidate, recordErrorMessage } from './records.mjs';
 import { toolResult, fitsResponse, MAX_CONTENT_CHARS } from './record-paging.mjs';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -40,7 +40,7 @@ export function registerPlaybookMcpTools(server, { target }) {
         if (!fitsResponse(result)) throw Object.assign(new Error('Response metadata exceeds the transport ceiling. Narrow the query.'), { code: 'aapb.response-too-large' });
         return toolResult(result);
       } catch (error) {
-        return toolResult({ kind: 'aapb.error', ok: false, writes: false, code: error.code ?? 'aapb.request-failed', message: String(error.message).slice(0, 1024) });
+        return toolResult({ kind: 'aapb.error', ok: false, writes: false, code: error.code ?? 'aapb.request-failed', message: recordErrorMessage(error) });
       }
     });
   }

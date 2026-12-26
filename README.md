@@ -136,6 +136,8 @@ Token estimates cover the text returned across 12 synthetic tasks. The 2.2 MCP r
 
 **2.x** · Keep your existing records. [MCP in 2.2.0](docs/versions/2.2.0.md) groups results by file and omits some fields. Pin the server to `ai-agent-playbook@2.1.0` if a client needs the previous full response.
 
+[2.3.0](docs/versions/2.3.0.md) shows whether migration will create a recovery file and which drafts need review.
+
 **1.x** · Back up the whole records directory, including ignored files. Keep a [separate 1.3.0 installation](docs/lifecycle.md) if you need bundled skills or AST search. Preview the migration in a project copy with the 2.x CLI.
 
 ```sh

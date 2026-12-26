@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { resolveRecordContext } from './workspace.mjs';
-import { noLinks, readJson, readText, relativePath, safePath, sha256, statOrNull, writeAtomic } from './fs-safety.mjs';
+import { noLinks, readOptionalJson, readText, relativePath, safePath, sha256, statOrNull, writeAtomic } from './fs-safety.mjs';
 import { integerLimit, MAX_CONTENT_CHARS, pageItems, scopeHash, textBoundary } from './record-paging.mjs';
 
 const HEADER_BYTES = 16_384;
@@ -99,9 +99,8 @@ function recordRepos(context, repo, inferCurrent) {
 
 async function recordManifest(context) {
   if (!context.exists) return {};
-  const file = await safePath(context.directory, 'manifest.json');
-  if (!await statOrNull(file)) return {};
-  const manifest = await readJson(file, 500_000);
+  const manifest = await readOptionalJson(context.directory, 'manifest.json', 500_000);
+  if (manifest === undefined) return {};
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('Expected a record manifest object.');
   return manifest;
 }

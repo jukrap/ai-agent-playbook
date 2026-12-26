@@ -18,6 +18,7 @@ Your app can launch a separate copy. If you use MCP, check the executable and la
 
 | Version | Changes and upgrade guidance |
 | --- | --- |
+| [2.3.0](2.3.0.md) | Migration previews, record diagnostics and older decisions. |
 | [2.2.0](2.2.0.md) | MCP search defaults, response changes and restoring a 2.1.0 server. |
 | [2.1.0](2.1.0.md) | Record guide, file-based text search and setup rollback. |
 | [2.0.0](2.0.0.md) | Project setup, script updates and migration from 1.x. |

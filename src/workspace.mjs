@@ -1,6 +1,6 @@
 import { readdir, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { projectRoot, safePath, statOrNull, noLinks, readJson, readBytes, relativePath, inside, sha256, writeAtomic } from './fs-safety.mjs';
+import { projectRoot, safePath, statOrNull, noLinks, recordFileError, readBytes, relativePath, inside, sha256, writeAtomic } from './fs-safety.mjs';
 
 export const PLAYBOOK_NAMES = ['.ai-agent-playbook', '.ai-playbook', 'ai-playbook']; // Legacy compatibility roots.
 const MAX_REPOSITORIES = 256;
@@ -44,10 +44,12 @@ async function readWorkspaceAt(root) {
   for (const name of PLAYBOOK_NAMES) {
     const directory = path.join(root, name), file = path.join(directory, 'workspace.json');
     await noLinks(directory);
-    if (!await statOrNull(file)) continue;
-    const bytes = await readBytes(file, 500_000);
-    const config = validateWorkspaceConfig(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '')));
-    found.push({ root, name, directory, file, config, hash: sha256(bytes) });
+    try {
+      if (!await statOrNull(file)) continue;
+      const bytes = await readBytes(file, 500_000);
+      const config = validateWorkspaceConfig(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '')));
+      found.push({ root, name, directory, file, config, hash: sha256(bytes) });
+    } catch (error) { throw recordFileError(error, 'workspace.json'); }
   }
   if (found.length > 1) throw fail('Multiple workspace registries exist at the same root.');
   return found[0] ?? null;

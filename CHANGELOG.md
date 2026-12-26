@@ -4,6 +4,14 @@
 
 Release dates use the UTC publication date in the [npm registry](https://registry.npmjs.org/ai-agent-playbook).
 
+## 2.3.0 · 2026-12-26
+
+- Preview recovery file creation and see which drafts still need review.
+- Locate older decisions from the record inventory. Search defaults stay the same.
+- See managed edits separately in the CLI and get clearer file access errors in CLI and MCP results.
+
+[Read the 2.3.0 guide](docs/versions/2.3.0.md)
+
 <a name="220"></a>
 
 ## 2.2.0 · 2026-12-26

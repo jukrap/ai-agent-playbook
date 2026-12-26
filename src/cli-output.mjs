@@ -12,6 +12,9 @@ function member(repo) {
   return [repo.id, repo.path, repo.role, state].filter(Boolean).join(' · ');
 }
 
+const reviewReminder = 'Review CURRENT.md against START_HERE.md before relying on the draft.';
+const invalidMarker = 'Invalid review marker on the first line of CURRENT.md. Check the draft and correct the marker.';
+
 function records(result, lines) {
   if (result.workspace) {
     lines.push('Source ' + result.recordSource + ' · ' + result.workspace.repositoryCount + ' registered' +
@@ -25,6 +28,7 @@ function records(result, lines) {
         if (result.entrypoint === 'CURRENT.md') lines.push('Read CURRENT.md with aapb records read.');
         else if (result.entrypoint) lines.push('Found ' + result.entrypoint + '. Preview conversion with aapb migrate.');
         else lines.push('Entry point missing from inventory. Check with aapb records validate.');
+        if (result.legacyDecisionPath) lines.push('Older decision records found. Search with --path ' + result.legacyDecisionPath + ' and omit --scope working.');
       }
       for (const item of result.items ?? []) lines.push(typeof item === 'string' ? item : problem(item));
       for (const repo of result.repositories ?? []) lines.push(member(repo));
@@ -43,9 +47,20 @@ function records(result, lines) {
       if (result.view === 'files' && result.matchCount > result.fileCount) {
         lines.push('First match per file. Use --view results without a cursor for individual lines.');
       }
+      if (result.scope === 'working' && result.view !== 'warnings' && !result.matchCount) {
+        lines.push('To include older records, retry without --scope working or a path filter.');
+      }
       break;
     case 'aapb.validate':
-      lines.push('Record validation ' + (result.ok ? 'passed' : 'failed') + ' · ' + result.issueCount + ' issues');
+      lines.push('Record validation ' + (!result.scan.complete ? 'incomplete' : result.ok ? 'passed' : 'failed') +
+        ' · ' + result.issueCount + (result.issueCount === 1 ? ' issue' : ' issues'));
+      if (result.reviewPending) lines.push(reviewReminder);
+      if (result.reviewMarkerInvalid) lines.push(invalidMarker);
+      if (result.issueCounts['managed-modified']) {
+        const edited = result.issueCounts['managed-modified'];
+        lines.push('Managed files with edits: ' + edited + ' · Other issues: ' + (result.issueCount - edited));
+        lines.push('Keep local edits. Compare paths and issue codes with the previous check.');
+      }
       for (const issue of result.issues ?? []) lines.push(problem(issue));
       if (result.issueCount && result.view !== 'issues') lines.push('Show issues with --view issues.');
       break;
@@ -84,8 +99,13 @@ function migration(result, lines, flags) {
   const label = result.mode ?? 'bootstrap';
   if (!result.ok) lines.push(result.writes ? 'Partial recovery. Review conflicts.' : 'Conflict. No files changed.');
   else if (result.applied) lines.push('Applied · ' + label);
+  else if (result.reviewMarkerInvalid) lines.push('No file changes · ' + invalidMarker);
+  else if (result.reviewPending && !result.operations.length) lines.push('No file changes · draft awaiting review');
   else if (flags.apply || result.operations?.length === 0) lines.push('No changes needed · ' + label);
   else lines.push('Preview · ' + label + '. No files changed. Use --apply to proceed.');
+  if (result.backupPlanned) lines.push('Applying this plan also creates a recovery file in archive/.');
+  if (result.reviewPending) lines.push(result.backupPlanned ? 'After applying, review the new CURRENT.md against START_HERE.md.' : reviewReminder);
+  if (!result.ok && !result.writes && result.operations?.length) lines.push('Skipped operations');
   for (const file of result.operations ?? []) lines.push(file);
   for (const issue of result.conflicts) lines.push(problem(issue));
   if (result.transaction) lines.push('Setup journal · ' + result.transaction);

@@ -13,7 +13,7 @@ npm install -g ai-agent-playbook
 aapb --version
 ```
 
-The second command prints the installed version. This guide covers 2.2.0. If you see an older version, [check your executable path](lifecycle.md). To keep your current CLI, [install a second copy locally](demo.md).
+The second command prints the installed version. These steps work with 2.2.0 and 2.3.0. If you see an older version, [check your executable path](lifecycle.md). To keep your current CLI, [install a second copy locally](demo.md).
 
 ## 2. Set up the project
 

@@ -40,7 +40,13 @@ Check `conflicts` first. If the list contains an entry, stop and inspect the ori
 
 The former `migrate layout` subcommand is retired. Migration preserves existing worklogs, references and notes, including `START_HERE.md` and `GUIDE.md`.
 
+In [2.3.0](versions/2.3.0.md), `backupPlanned: true` means that applying the plan will also create a recovery file in `archive/`. Its path appears in `backup` after the write. If `reviewPending: true` appears, either the plan creates a draft or the existing `CURRENT.md` still has its review marker.
+
+If you see `reviewMarkerInvalid: true`, check the incomplete review marker on the first line of `CURRENT.md`. Compare the draft with its source before correcting the marker. In this case, even `migrate --apply` leaves the files alone. The flag alone does not fail validation or change the exit code.
+
 ## 2. Apply the plan you reviewed
+
+Run `aapb records validate --json` and keep the result privately for comparison. If `page.nextCursor` has a value, [read all pages](record-responses.md). A `managed-modified` issue means a file differs from its installation copy. Check those edits before continuing.
 
 Back up the whole record folder, including hidden and Git-ignored files. Rehearse on a separate copy first. Pause other writers while applying or undoing a migration, since files can change between verification and a write.
 
@@ -56,6 +62,8 @@ When `applied` is true, save the exact `backup` path returned by the command. Ea
 aapb records read
 aapb records validate --json
 ```
+
+Compare the validation results by `path` and `code`. For example, if the same four files still have `managed-modified` and one file now has `missing-link`, investigate the new link issue and preserve the four edits. Compare warning paths too. If either scan is incomplete, you can't establish that all other records are unchanged.
 
 During a rollback rehearsal, go straight to step 4 before editing any files.
 

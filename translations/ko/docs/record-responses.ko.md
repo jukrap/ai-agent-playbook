@@ -71,6 +71,14 @@ aapb records status --view records --page-size 5 --json
 
 ## 검색 대상 확인하기
 
+[2.3.0](versions/2.3.0.ko.md)에서 `records status`와 `aapb_status`는 `memory/decisions/` 아래에 Markdown 파일이 있으면 `legacyDecisionPath`에 해당 경로를 표시합니다. `working` 검색을 완료해도 이 폴더의 기록은 빠질 수 있습니다. 예전 결정을 찾으려면 `--scope working`과 이전 커서를 빼고 새로 검색하세요.
+
+`records validate`와 `aapb_validate`는 `CURRENT.md` 첫 줄에 검토 표시가 있으면 `reviewPending: true`를 반환합니다. 정해진 접두사로 시작하지만 표시가 깨진 경우에는 `reviewMarkerInvalid: true`를 반환합니다. 두 항목 모두 검증 결과와 별개입니다.
+
+```sh
+aapb records search --query "인증" --path memory/decisions
+```
+
 `records search --scope working`을 실행하거나 `aapb_search`에 `"scope":"working"`을 지정하면 응답 최상위에 두 필드가 추가됩니다. 예를 들어 기본 작업 일지 폴더를 쓰는 프로젝트에서는 검색 결과와 함께 다음 값이 반환됩니다.
 
 ```json

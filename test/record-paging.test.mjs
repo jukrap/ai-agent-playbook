@@ -140,6 +140,36 @@ test('file pages retain the first matching line and count matching lines indepen
   await assert.rejects(playbookSearch({ ...options, cursor }), mismatch);
 });
 
+test('MCP file locations are bounded, counted before paging and preserve clipped excerpts', async (t) => {
+  const target = await fixture(t);
+  const query = 'clip-test';
+  const file = path.join(target, '.ai-agent-playbook/clip.md');
+  const options = { target, query, channel: 'mcp', view: 'files' };
+  for (const count of [2, 8, 9, 10001]) {
+    await writeFile(file, '😀'.repeat(300) + (query + ' ' + query + '\n.\n').repeat(count));
+    const page = await playbookSearch(options);
+    const n = Math.min(count, 10000);
+    const hit = page.results[0];
+    assert.equal(hit.matchCount, n);
+    assert.equal(page.scan.complete, count === n);
+    assert.equal(hit.column, 601);
+    assert.equal(hit.excerptTruncated, true);
+    assert.equal(hit.excerptStartColumn, 441);
+    if (count === 2) {
+      const rows = await playbookSearch({ ...options, view: 'results' });
+      assert.equal(rows.results[0].excerptTruncated, true);
+      assert.equal(rows.results[0].excerptStartColumn, hit.excerptStartColumn);
+      assert.equal(rows.results[1].excerptTruncated, undefined);
+      assert.equal(rows.results[1].excerptStartColumn, undefined);
+    }
+    const all = Array.from({ length: n }, (_, i) => 2 * i + 1);
+    assert.deepEqual([hit.line, ...hit.moreLines], n <= 8 ? all : [...all.slice(0, 4), ...all.slice(-4)]);
+    const maxChars = JSON.stringify(page.results).length;
+    assert.deepEqual((await playbookSearch({ ...options, maxChars })).results, page.results);
+    await assert.rejects(playbookSearch({ ...options, maxChars: maxChars - 1 }), { code: 'aapb.page-budget-too-small' });
+  }
+});
+
 test('search views share the matching line limit and report partial counts', async (t) => {
   const target = await fixture(t), query = 'match-probe';
   await writeFile(path.join(target, '.ai-agent-playbook/many.md'), (query + '\n').repeat(10001));

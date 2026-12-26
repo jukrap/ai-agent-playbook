@@ -24,6 +24,8 @@
 
 Node.js 18 이상과 npm이 필요합니다. **1.x를 사용 중이라면** 전역 명령이 교체되기 전에 [이전 방법](#1x에서-넘어오기)을 먼저 확인하세요.
 
+**MCP를 쓰시나요?** [2.2.0](docs/versions/2.2.0.ko.md)에서는 기본 검색 단위가 줄에서 파일로 바뀌고 일부 응답 필드가 생략됩니다. 기존 응답 형식이 필요하면 서버를 `ai-agent-playbook@2.1.0`으로 고정하세요.
+
 ```sh
 npm install -g ai-agent-playbook
 aapb --version
@@ -31,7 +33,7 @@ aapb --version
 
 위 명령은 npm에 배포된 버전을 설치합니다. `aapb`와 `ai-agent-playbook`은 같은 명령입니다. 설치만으로는 프로젝트 파일이 바뀌지 않습니다. [앱에 MCP 연결하기](docs/mcp-permission-model.ko.md)는 선택 사항입니다.
 
-**[2.1.0에서 달라진 점](docs/versions/2.1.0.ko.md)** · 저장 위치는 `GUIDE.md`에서 확인하고 터미널에서는 검색 결과를 파일별로 볼 수 있습니다. 기존 2.0 기록은 그대로 쓰세요. [별도 폴더에서 실습하기](docs/demo.ko.md)
+**[GitHub에서 2.2.0 설치하기](docs/demo.ko.md)** · npm의 `latest`와 GitHub 릴리스 버전은 다를 수 있습니다. 2.2.0을 바로 쓰려면 별도 폴더에서 릴리스 파일을 설치하세요. 기존 2.x 기록은 그대로 쓸 수 있습니다.
 
 ## 내 프로젝트에서 시작하기
 
@@ -89,7 +91,7 @@ aapb records search --query "404" --path knowledge
 aapb records search --query "404" --scope working
 ```
 
-2.1에서는 검색 결과를 파일별로 묶어 보여 줍니다. 일치한 줄을 각각 보려면 `--view results`를 붙이세요. 결과가 부족하면 [경고와 다음 페이지](docs/record-responses.ko.md)를 확인하고 필터를 빼서 범위를 넓히세요.
+2.1부터 일반 텍스트 검색 결과를 파일별로 묶어 보여 줍니다. 일치한 줄을 각각 보려면 `--view results`를 붙이세요. 결과가 부족하면 [경고와 다음 페이지](docs/record-responses.ko.md)를 확인하고 필터를 빼서 범위를 넓히세요.
 
 작업 일지 초안을 만듭니다. 출력된 경로의 파일을 열어 실제로 시험한 내용과 결과를 적으세요.
 

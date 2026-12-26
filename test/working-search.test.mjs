@@ -151,10 +151,28 @@ test('file summaries respect workspace repository filters and explicit record so
   assert.equal(member.matchCount, 1);
   await assert.rejects(search({ ...options, repo: 'unknown' }), /registered/);
   await assert.rejects(search({ ...options, recordSource: 'repo:unknown' }), /Unknown repository/);
+
+  const client = new Client({ name: 'workspace-files', version: '1' });
+  t.after(() => client.close());
+  const bin = fileURLToPath(new URL('../bin/aapb.mjs', import.meta.url));
+  await client.connect(testTransport([bin, 'mcp', '--project', target]));
+  const request = (args) => client.callTool({ name: 'aapb_search', arguments: { query: 'D-8', scope: 'working', repo: 'web', ...args } });
+  const overview = (await request({})).structuredContent;
+  assert.deepEqual(overview.workspace, shared.workspace);
+  assert.equal(overview.recordSource, shared.recordSource);
+  assert.equal(overview.scan.filteredFiles, 1);
+  assert.deepEqual(overview.results[0].moreLines, [3]);
+  const scoped = (await request({ recordSource: 'repo:web' })).structuredContent;
+  assert.equal(scoped.recordSource, member.recordSource);
+  assert.deepEqual(paths(scoped), paths(member));
+  assert.equal((await request({ recordSource: 'repo:unknown' })).isError, true);
+  assert.equal((await request({ compact: false })).isError, true);
+  assert.equal((await request({ channel: 'cli' })).isError, true);
 });
 
 test('CLI and MCP expose the same working scope and reject an invalid scope without writes', async (t) => {
   const { target, put } = await fixture(t);
+  await put('CURRENT.md', 'D-8\nD-8 again\n');
   await put('archive/old.md');
   const before = await treeSnapshot(target);
   async function cli(scope, command = 'search') {
@@ -173,8 +191,19 @@ test('CLI and MCP expose the same working scope and reject an invalid scope with
     const { code, body } = await cli('working');
     assert.equal(code, 0);
     assert.equal(body.scope, 'working');
-    assert.deepEqual(paths(body), ['CURRENT.md', 'knowledge/web/rule.md']);
-    assert.deepEqual((await mcp('working')).structuredContent, body);
+    assert.equal(body.view, 'results');
+    assert.deepEqual(paths(body), ['CURRENT.md', 'CURRENT.md', 'knowledge/web/rule.md']);
+    assert.equal(body.scan.inspectedFiles, 2);
+    assert.equal(body.results[0].excerptTruncated, false);
+    const files = (await mcp('working')).structuredContent;
+    assert.equal(files.view, 'files');
+    assert.deepEqual(paths(files), ['CURRENT.md', 'knowledge/web/rule.md']);
+    assert.deepEqual(files.roots, body.roots);
+    assert.equal(files.scope, body.scope);
+    assert.equal(files.matchCount, body.matchCount);
+    assert.equal(files.scan.complete, body.scan.complete);
+    assert.equal(files.scan.inspectedFiles, undefined);
+    assert.deepEqual(files.warnings, body.warnings);
     assert.notEqual((await cli('typo')).code, 0);
     assert.equal((await mcp('typo')).isError, true);
     assert.notEqual((await cli('working', 'validate')).code, 0);

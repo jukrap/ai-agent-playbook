@@ -19,18 +19,20 @@ If the project has no records yet, follow the [quick start](quick-start.md). Ins
 
 ## Install in one place
 
-Use a supported Node.js LTS release. The CLI runs on Node.js 18, but the MCP dependency tree tested for 2.0 includes `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later.
+Use a supported Node.js LTS release. The CLI runs on Node.js 18, but the MCP dependency tree tested for 2.2.0 includes `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later.
 
-Choose an **empty tools folder outside the project**. Its location must stay stable because your app will start the server from there. Run these commands in that folder, even if you already have a global CLI.
+Choose an **empty tools folder outside the project**. Its location must stay stable because your app will start the server from there. Run these commands in that folder, even if you already have a global CLI. Download `ai-agent-playbook-2.2.0.tgz` and `SHA256SUMS.txt` from the [2.2.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0) into this folder and verify the archive’s SHA-256 before installing.
 
 ```sh
 node --version
 npm init -y
-npm install ai-agent-playbook@2 "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
+npm install --ignore-scripts --save-exact ./ai-agent-playbook-2.2.0.tgz "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-The `@2` here keeps this separate MCP installation on the 2.x line. Check that the last command prints a 2.x version. The local executable can now resolve both the SDK and Zod. The global `aapb` command can point elsewhere. If you already have a package.json in a dedicated tools folder, skip `npm init -y`. To install a GitHub release, replace `ai-agent-playbook@2` with the [archive path](demo.md).
+Check that the last command prints `2.2.0`. The global `aapb` command can point to another installation. If the tools folder already has a package.json, skip `npm init -y`.
+
+**Need the 2.1 response contract?** In a separate folder, replace `./ai-agent-playbook-2.2.0.tgz` with `ai-agent-playbook@2.1.0` in the install command. Using `@2` can select a later release. See the [2.2.0 changes and recovery steps](versions/2.2.0.md).
 
 Still in the tools folder, print the two absolute paths you will need.
 
@@ -54,6 +56,8 @@ Add one **stdio** server in your app's MCP settings. Enter each argument separat
 **Using one registration across projects?** If the app starts a fresh server in each project's folder, omit arguments 3 and 4. The server keeps its startup directory for its lifetime. Switching tabs or changing the terminal directory does not change the target. Start a new connection for a different project and avoid duplicate registrations for the same records.
 
 Leave out `--json`. When upgrading from 1.x, remove `--with-ast` and the `aapb_ast_search` permission. Restart the connection after saving.
+
+**Upgrading the server to 2.2.0?** Keep the same arguments and reconnect. A search that used to return 12 lines from one file now returns one excerpt and the count 12. If your client collects individual lines, send `"view":"results"` on every page. Check [which scan statistics remain](record-responses.md#compact-mcp-responses) before upgrading.
 
 <details>
 <summary>Check startup manually</summary>
@@ -82,13 +86,21 @@ Replace `CSV` with text you know appears in CURRENT.md. Unknown fields are rejec
 
 ### Choose how to search
 
-`aapb_search` defaults to one item per matching line (`"view":"results"`), just like CLI JSON. On a 2.1 server, use the following request for the same file summaries as the plain-text CLI.
+`aapb_search` defaults to one item per matching file in 2.2.0 and one per matching line in 2.1. To request up to three files per page on either version, use these arguments.
 
 ```json
 {"query":"CSV","scope":"working","view":"files","maxResults":3}
 ```
 
 Each item in `results` shows the first matching line and the file's `matchCount`. Across pages, `fileCount` counts matching files and `matchCount` counts matching lines. If `page.nextCursor` has a value, pass it as `cursor` on the same request for up to three more files. Start without a cursor when changing views. If `files` is missing from the server's schema, check the version in the tools folder.
+
+In 2.2.0, `moreLines` points to other matches in the same file. If the file’s count exceeds eight, some line numbers are missing. To see individual lines, start a new search on the returned path. For example, if the file is `knowledge/export.md`, call `aapb_search` again.
+
+```json
+{"query":"CSV","scope":"working","path":"knowledge/export.md","view":"results"}
+```
+
+Follow `page.nextCursor` as needed, then use `aapb_read` to verify the decision in context. If CURRENT.md already links to the decision, read it directly.
 
 ## Workspace requests
 

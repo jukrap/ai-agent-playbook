@@ -2,7 +2,7 @@
 
 [All guides](README.md) · [Korean](../translations/ko/docs/record-responses.ko.md)
 
-**Did the output stop early?** Add `--json` to inspect the response. For the default plain-text search in 2.1, add `--view files --json` to keep the same view. Check whether there's another page and whether AAPB could inspect all the files.
+**Did the output stop early?** Add `--json` to inspect the response. For a plain-text search in 2.1 or 2.2.0, add `--view files --json` to keep the default file view. Check whether there's another page and whether AAPB could inspect all the files.
 
 | What you see | What to do |
 | --- | --- |
@@ -29,7 +29,7 @@ aapb records read --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --j
 
 ## Continue a list or search
 
-In 2.1, plain-text CLI search groups matches by file. CLI JSON and MCP keep the line-by-line default. Choose a view before requesting the first page.
+Plain-text CLI search and the [2.2.0 MCP server](#compact-mcp-responses) group matches by file. CLI JSON and the 2.1 MCP server return individual lines by default. Choose a view before requesting the first page.
 
 | Search view | One item in `results` | What `maxResults`, `page.returned` and `page.totalItems` count |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ aapb records status --view records --page-size 5 --json
 | Command | Available `--view` values |
 | --- | --- |
 | `records status` | `summary` (default), `records`, `warnings`, `repositories` |
-| `records search` | `files` (plain text default), `results` (JSON and MCP default), `warnings` |
+| `records search` | `files` (plain text default), `results` (JSON default), `warnings` |
 | `records validate` | `issues` (default), `summary`, `warnings` |
 
 Keep the project, record source, view, query, scope and filters unchanged. For `worklog list`, repeat the repository, topic and month. If a file or workspace registration changes, start again.
@@ -101,11 +101,27 @@ Then use the returned cursor.
 
 MCP uses camelCase arguments (`maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`). CLI options use hyphens. The other public tools are `aapb_status` and `aapb_validate`.
 
+## Compact MCP responses
+
+In [AAPB 2.2.0](versions/2.2.0.md), `aapb_search` defaults to `files`. Each item gives the first matching line’s `line`, `column` and `text`. If you previously relied on the 2.1 default, send `"view":"results"` to get one item per matching line. Start without a cursor after changing server versions.
+
+In the `files` view, `moreLines` lists additional line numbers when several lines match. Together, `line` and `moreLines` show up to eight locations. For example, if lines 1–12 all match, the file entry contains `line: 1`, `moreLines: [2,3,4,9,10,11,12]` and `matchCount: 12`.
+
+**A missing middle match won't appear on the next file page.** If the file's `matchCount` exceeds eight, search that `path` again with `"view":"results"` and no cursor to find the omitted lines. Use `aapb_read` with `startLine` and `endLine` to verify the surrounding text. Neither line order nor file order identifies the active decision.
+
+In both views, only a shortened excerpt includes `excerptTruncated: true` and `excerptStartColumn`. When those fields are absent, `text` is the full line starting at column 1.
+
+When `scan.complete` is true, `aapb_status`, `aapb_search` and `aapb_validate` keep only `complete`, `unsupportedFiles`, `excludedDirectories` and any nonzero `filteredFiles` inside `scan`. Incomplete scans keep all diagnostics. Warnings, validation issues, paging and `aapb_read` remain available in full.
+
+**Need detailed statistics for a completed scan?** Run the equivalent CLI command with `--json` and the same project, record source, view and filters. For example, use `aapb records search --query "CSV" --scope working --view files --json` for a file search. An MCP client that requires the full 2.1 response can [pin the server to 2.1.0](mcp-permission-model.md#install-in-one-place) until updated.
+
+Check `isError` first. The SDK can reject invalid input with only a text message. AAPB handlers return the same data in `structuredContent` and as JSON text in `content`. A client can choose how to present these fields to a model. The transport size alone cannot predict model input or cost.
+
 ## Exact text and changed sources
 
 Reads preserve source text and line endings. A UTF-8 BOM is omitted from text output, while the source hash still identifies the original bytes. Positions and character budgets use JavaScript UTF-16 units. Some emoji occupy two units, and the reader avoids splitting the pair. Search returns the source path, line number, and text around each match.
 
-Cursors bind the selected workspace/record source, operation, filters and query/view, and inspected content. Workspace registration changes or a switch between common and member-local records require a new request. Selecting `repo` for record search filters a member's records. Selecting `recordSource` changes the source. If a source changes or the request no longer matches, restart the operation. Do not edit a cursor or use it to switch projects. Each request enforces the same filesystem boundaries. A cursor does not grant permission.
+Keep the source, operation, filters, query and view unchanged. In a workspace, `repo` filters matches and `recordSource` selects the records to read. Restart after a change to the source or workspace registration, even if the server accepts the old cursor. For example, a role change alone can leave a read cursor valid. Do not edit a cursor or use it to switch projects. Each request enforces the same filesystem boundaries. A cursor does not grant permission.
 
 ## Content and transport limits
 
@@ -116,8 +132,8 @@ Cursors bind the selected workspace/record source, operation, filters and query/
 | List page | 20 default, 100 maximum | Complete items. Search uses `maxResults` |
 | Complete MCP result | 256 KiB UTF-8 | Text and structured representations plus metadata. Excludes JSON-RPC envelope |
 | One file | 500,000 bytes | Maximum readable record file |
-| Record traversal | 2,000 entries | Directories, links, files with supported extensions and other entries in `scan.visitedEntries` |
-| Other regular files | 10,000 files | Separate count in `scan.unsupportedFiles`, with its limit in `scan.limits.unsupportedFiles` |
+| Record traversal | 2,000 entries | Directories, links, files with supported extensions and other entries. Full scan reports include `scan.visitedEntries` |
+| Other regular files | 10,000 files | Separate count in `scan.unsupportedFiles`. Full scan reports include `scan.limits.unsupportedFiles` |
 | Record search and validation | 32,000,000 bytes per request | Total text inspection |
 | `worklog list` | 8,000,000 bytes per request | Inspect up to 16,384 bytes per header, maximum directory depth 16 |
 | Matching lines / validation issues | 10,000 each | Exceeding either limit makes that scan incomplete, even in file view |

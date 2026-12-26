@@ -2,7 +2,7 @@
 
 [전체 안내서](README.ko.md) · [English](../../../docs/record-responses.md)
 
-**결과가 중간에서 끝났나요?** 명령 끝에 `--json`을 붙이세요. 2.1에서 일반 검색의 기본 화면과 같은 파일별 결과를 보려면 `--view files --json`을 붙이세요. 다음 페이지가 있는지, 검사를 끝까지 마쳤는지 확인하세요.
+**결과가 중간에서 끝났나요?** 명령 끝에 `--json`을 붙이세요. 2.1과 2.2.0에서 일반 검색의 기본 화면과 같은 파일별 결과를 보려면 `--view files --json`을 붙이세요. 다음 페이지가 있는지, 검사를 끝까지 마쳤는지 확인하세요.
 
 | 표시된 값 | 해야 할 일 |
 | --- | --- |
@@ -29,7 +29,7 @@ aapb records read --path CURRENT.md --cursor "<nextCursor>" --max-chars 2000 --j
 
 ## 검색 결과 이어 보기
 
-2.1의 CLI 일반 출력은 파일별로 요약합니다. CLI의 JSON 출력과 MCP는 기존처럼 줄 단위로 보여 줍니다. 첫 페이지를 요청할 때 보기 방식을 정하세요.
+일반 CLI 출력과 [2.2.0 MCP 서버](#mcp-경량-응답)는 검색 결과를 파일별로 묶습니다. CLI JSON과 2.1 MCP 서버는 줄별 보기가 기본입니다. 첫 페이지를 요청할 때 보기 방식을 정하세요.
 
 | 검색 보기 | `results`의 항목 하나 | `maxResults`, `page.returned`, `page.totalItems`의 단위 |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ aapb records status --view records --page-size 5 --json
 | 명령 | 선택할 수 있는 `--view` |
 | --- | --- |
 | `records status` | `summary`(기본값), `records`, `warnings`, `repositories` |
-| `records search` | `files`(일반 출력 기본값), `results`(JSON과 MCP 기본값), `warnings` |
+| `records search` | `files`(일반 출력 기본값), `results`(JSON 기본값), `warnings` |
 | `records validate` | `issues`(기본값), `summary`, `warnings` |
 
 프로젝트와 기록 위치, 보기 방식, 검색어, 범위, 필터를 유지하세요. `worklog list`는 저장소와 주제, 월도 같아야 합니다. 파일이나 워크스페이스 구성이 달라졌다면 처음부터 다시 요청하세요.
@@ -101,11 +101,27 @@ aapb records status --view records --page-size 5 --json
 
 MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `recordSource`처럼 쓰고, CLI 옵션은 하이픈으로 구분합니다. 다른 공개 도구로 `aapb_status`와 `aapb_validate`도 있습니다.
 
+## MCP 경량 응답
+
+[2.2.0](versions/2.2.0.ko.md)에서 `aapb_search`의 기본 보기는 `files`입니다. 파일마다 처음 일치한 줄의 번호(`line`), 열 번호(`column`)와 본문(`text`)을 보여 줍니다. 2.1의 기본 동작대로 일치한 줄마다 한 항목씩 받으려면 `"view":"results"`를 명시하세요. 서버 버전을 바꾼 뒤에는 커서를 빼고 처음부터 검색하세요.
+
+`files` 보기에서 같은 파일의 여러 줄이 일치하면 `moreLines`에 추가로 일치한 줄 번호를 담습니다. `line`과 `moreLines`를 합쳐 최대 8개 위치를 보여 줍니다. 예를 들어 1~12번째 줄이 모두 일치하면 해당 파일의 결과에 `line: 1`, `moreLines: [2,3,4,9,10,11,12]`, `matchCount: 12`가 나옵니다.
+
+**중간에 생략된 줄은 다음 파일 페이지를 열어도 나오지 않습니다.** 해당 파일의 `matchCount`가 8을 넘으면 커서를 빼고 그 파일의 `path`와 `"view":"results"`를 지정해 생략된 줄을 찾으세요. `aapb_read`에 `startLine`과 `endLine`을 지정해 앞뒤 문맥을 확인하세요. 줄이나 파일의 순서만으로는 현재 유효한 결정을 알 수 없습니다.
+
+두 보기 모두 본문 일부를 잘랐을 때만 `excerptTruncated: true`와 발췌 시작 열 번호(`excerptStartColumn`)를 표시합니다. 두 필드가 없으면 `text`에는 첫 열부터 줄 전체가 들어 있습니다.
+
+`scan.complete`가 참이면 `aapb_status`, `aapb_search`, `aapb_validate`의 `scan`에는 `complete`, `unsupportedFiles`, `excludedDirectories`가 남고 `filteredFiles`는 0이 아닐 때만 표시합니다. 검사가 불완전하면 상세 정보를 모두 유지합니다. 경고, 검증 문제, 페이지 정보와 `aapb_read` 결과도 그대로 제공합니다.
+
+**완료된 검사의 상세 통계가 필요한가요?** 같은 프로젝트, 기록 출처, 보기, 조건으로 해당 CLI 명령에 `--json`을 붙여 실행하세요. 예를 들어 파일별 검색에는 `aapb records search --query "CSV" --scope working --view files --json`을 씁니다. 앱에서 2.1의 MCP 응답 전체를 사용한다면 앱을 수정할 때까지 [서버를 2.1.0으로 고정](mcp-permission-model.ko.md#한곳에-설치하기)할 수 있습니다.
+
+먼저 `isError`를 확인하세요. SDK가 잘못된 입력을 거부하면 텍스트 메시지만 올 수 있습니다. AAPB가 직접 처리한 결과는 `structuredContent`에 구조화된 형태로, `content`에 같은 내용의 JSON 텍스트로 담습니다. 앱마다 이 값을 모델에 전달하는 방식이 달라 전송 크기만으로 모델 입력량이나 비용을 알 수 없습니다.
+
 ## 원문 보존과 편집 후 커서
 
 읽기는 문장과 줄바꿈을 보존합니다. UTF-8 BOM은 텍스트 출력에서 빼지만 원본 해시는 실제 파일 바이트를 기준으로 합니다. 위치와 글자 수는 JavaScript의 UTF-16 단위입니다. 일부 이모지는 두 단위를 차지하며 그 중간에서 자르지 않습니다. 검색에는 원본 경로, 줄 번호, 검색어 주변 문장이 나옵니다.
 
-커서는 선택한 작업 공간·기록 출처, 작업 종류, 필터·검색어·보기와 검사한 내용에 연결됩니다. 등록이 바뀌거나 공통·로컬 출처를 전환하면 새 요청을 시작합니다. 검색의 `repo`는 구성원에 해당하는 기록을 필터링하고 `recordSource`는 출처를 바꿉니다. 원본이 바뀌거나 요청이 맞지 않으면 처음부터 다시 조회하세요. 커서를 편집하거나 다른 프로젝트로 바꾸는 용도로 쓰지 않습니다. 매번 같은 파일 경계를 확인하므로 커서가 별도 권한을 주지는 않습니다.
+출처, 작업 종류, 필터, 검색어와 보기를 그대로 유지하세요. 작업 공간에서 `repo`는 검색 결과를 구성원별로 걸러 내고 `recordSource`는 읽을 기록의 출처를 지정합니다. 원본이나 작업 공간 등록 정보가 바뀌면 서버가 이전 커서를 받아들이더라도 처음부터 다시 조회하세요. 예를 들어 역할만 바뀌었다면 읽기 커서가 여전히 유효할 수 있습니다. 커서를 편집하거나 다른 프로젝트로 바꾸는 용도로 쓰지 마세요. 매번 같은 파일 경계를 확인하므로 커서가 별도 권한을 주지는 않습니다.
 
 ## 본문 크기와 전송 한도
 
@@ -116,8 +132,8 @@ MCP 인자는 `maxChars`, `pageSize`, `maxResults`, `startLine`, `endLine`, `rec
 | 목록 페이지 | 기본 20개, 최대 100개 | 항목을 온전히 반환. 검색은 `maxResults` 사용 |
 | MCP 결과 전체 | UTF-8 기준 256 KiB | 텍스트·구조화 표현과 부가 정보 포함, JSON-RPC 봉투 제외 |
 | 파일 하나 | 500,000바이트 | 읽을 수 있는 기록 파일의 크기 |
-| 기록 탐색 | 2,000개 항목 | 폴더, 링크, 지원하는 확장자의 파일 등 `scan.visitedEntries`로 집계하는 항목 |
-| 그 밖의 일반 파일 | 10,000개 파일 | `scan.unsupportedFiles`로 별도 집계하고 `scan.limits.unsupportedFiles`에 한도 표시 |
+| 기록 탐색 | 2,000개 항목 | 폴더, 링크, 지원하는 확장자의 파일 등. 상세 검사 결과에는 `scan.visitedEntries`로 표시 |
+| 그 밖의 일반 파일 | 10,000개 파일 | `scan.unsupportedFiles`로 별도 집계. 상세 검사 결과에는 `scan.limits.unsupportedFiles`에 한도 표시 |
 | 기록 검색과 검증 | 요청당 32,000,000바이트 | 검사하는 텍스트 합계 |
 | `worklog list` | 요청당 8,000,000바이트 | 파일 앞부분은 하나당 최대 16,384바이트, 폴더 깊이는 최대 16 |
 | 일치한 줄 / 검증 문제 | 각각 10,000개 | 한도를 초과한 검사는 불완전으로 표시. 파일별 보기에도 동일하게 적용 |

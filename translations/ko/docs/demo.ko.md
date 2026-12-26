@@ -13,10 +13,10 @@ mkdir aapb-lab
 cd aapb-lab
 ```
 
-[2.1.0 릴리스](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.1.0)에서 `ai-agent-playbook-2.1.0.tgz`와 `SHA256SUMS.txt`를 이 폴더로 내려받으세요. 압축 파일의 SHA-256이 목록과 일치하는지 확인한 뒤 설치하세요.
+[2.2.0 릴리스](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0)에서 `ai-agent-playbook-2.2.0.tgz`와 `SHA256SUMS.txt`를 이 폴더로 내려받으세요. 압축 파일의 SHA-256이 목록과 일치하는지 확인한 뒤 설치하세요.
 
 ```sh
-npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.1.0.tgz
+npm install --prefix tools --ignore-scripts ./ai-agent-playbook-2.2.0.tgz
 ```
 
 **실습용 명령을 확인하세요.** 선택한 버전이 나오면 됩니다. `aapb`만 입력하면 기존 전역 명령이 실행될 수 있어 실습 내내 아래 경로를 씁니다.
@@ -51,7 +51,7 @@ node tools/node_modules/ai-agent-playbook/bin/aapb.mjs migrate project --json
 
 검색 결과에 CURRENT.md가 나와야 합니다. 미리보기에서 `"mode": "current"`가 나오고 `operations`와 `conflicts`가 비어 있다면 바꿀 게 없습니다.
 
-**2.1.0에서는** CURRENT.md 옆에 GUIDE.md도 생깁니다. 빠른 설정은 빈 폴더를 만들지 않습니다. CSV 예시를 그대로 썼다면 앞의 검색 결과에는 파일 하나가, 아래 명령의 결과에는 일치한 줄 두 개가 나옵니다.
+**2.2.0에서는** CURRENT.md 옆에 GUIDE.md도 생깁니다. 빠른 설정은 빈 폴더를 만들지 않습니다. CSV 예시를 그대로 썼다면 앞의 검색 결과에는 파일 하나가, 아래 명령의 결과에는 일치한 줄 두 개가 나옵니다.
 
 ```sh
 node tools/node_modules/ai-agent-playbook/bin/aapb.mjs records search project --query "CSV" --scope working --view results

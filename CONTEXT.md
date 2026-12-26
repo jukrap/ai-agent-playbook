@@ -7,7 +7,7 @@ AAPB helps a new session resume a project from ordinary files. Start with the [R
 | Term | Meaning |
 | --- | --- |
 | CURRENT.md | The current goal, verified scope, next check and links to evidence |
-| GUIDE.md | A 2.1 reference for choosing a location when saving a record |
+| GUIDE.md | A guide to choosing where to save a record, available since 2.1 |
 | Knowledge | A reusable decision with its sources, limits and exceptions |
 | Worklog | A dated account of a significant change, test, failure or handoff |
 | Workspace | A shared record location with explicitly registered repositories |

@@ -56,7 +56,7 @@ const details = {
     'migrate rollback --backup <returned-backup>', '  --backup <playbook-relative-backup>', apply],
   'migrate bootstrap-rollback': ['Preview recovery from the setup journal. Use --apply to restore.',
     'migrate bootstrap-rollback --backup <returned-backup>', '  --backup <setup-journal>', apply],
-  mcp: ['Start four read-only record tools over stdio.', 'mcp',
+  mcp: ['Start four read-only record tools over stdio. Search groups matches by file. Use view "results" for matching lines.', 'mcp',
     '  Install @modelcontextprotocol/sdk@^1.29.0 and zod@^3.25.76 alongside AAPB.']
 };
 

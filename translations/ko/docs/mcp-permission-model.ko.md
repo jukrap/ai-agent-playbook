@@ -19,18 +19,20 @@ aapb records read
 
 ## 한곳에 설치하기
 
-MCP에는 지원 중인 Node.js LTS 버전을 권장합니다. CLI는 Node.js 18에서도 실행할 수 있지만 2.0에서 시험한 MCP 의존성 중 `@hono/node-server` 2.2.0은 Node.js 22.12.0 이상이 필요합니다.
+MCP에는 지원 중인 Node.js LTS 버전을 권장합니다. CLI는 Node.js 18에서도 실행할 수 있지만 2.2.0에서 시험한 MCP 의존성 중 `@hono/node-server` 2.2.0은 Node.js 22.12.0 이상이 필요합니다.
 
-**프로젝트 밖에 빈 도구 폴더**를 마련하세요. 앱이 이 위치에서 서버를 실행하므로 나중에도 옮기지 않을 곳이 좋습니다. 전역 CLI를 이미 설치했더라도 이 폴더에서 다음 명령을 실행하세요.
+**프로젝트 밖에 빈 도구 폴더**를 마련하세요. 앱이 이 위치에서 서버를 실행하므로 나중에도 옮기지 않을 곳이 좋습니다. 전역 CLI를 이미 설치했더라도 이 폴더에서 다음 명령을 실행하세요. [2.2.0 릴리스](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0)에서 `ai-agent-playbook-2.2.0.tgz`와 `SHA256SUMS.txt`를 이 폴더로 내려받고 압축 파일의 SHA-256을 대조하세요.
 
 ```sh
 node --version
 npm init -y
-npm install ai-agent-playbook@2 "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
+npm install --ignore-scripts --save-exact ./ai-agent-playbook-2.2.0.tgz "@modelcontextprotocol/sdk@^1.29.0" "zod@^3.25.76"
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-여기서 `@2`는 별도로 설치하는 MCP 서버의 버전을 2.x 범위로 한정합니다. 마지막 명령으로 2.x 버전이 나오는지 확인하세요. 이 폴더의 실행 파일은 같은 곳에 설치한 SDK와 Zod를 사용합니다. 전역 `aapb`는 다른 설치본을 실행할 수 있습니다. 도구 폴더에 이미 package.json이 있으면 `npm init -y`는 건너뛰세요. GitHub에서 받았다면 `ai-agent-playbook@2` 자리에 [압축 파일 경로](demo.ko.md)를 넣으세요.
+마지막 명령에서 `2.2.0`이 표시되는지 확인하세요. 전역 `aapb`는 다른 설치본을 실행할 수 있습니다. 도구 폴더에 이미 package.json이 있으면 `npm init -y`는 건너뛰세요.
+
+**2.1 응답 형식이 필요하다면** 별도 폴더에서 위 명령의 `./ai-agent-playbook-2.2.0.tgz`를 `ai-agent-playbook@2.1.0`으로 바꿔 설치하세요. `@2`는 이후 버전도 선택할 수 있습니다. [2.2.0 변경 사항과 복구 방법](versions/2.2.0.ko.md)을 확인하세요.
 
 도구 폴더에서 다음 두 명령으로 앱에 입력할 절대 경로를 확인하세요.
 
@@ -54,6 +56,8 @@ node -p "require.resolve('./node_modules/ai-agent-playbook/bin/aapb.mjs')"
 **여러 프로젝트에서 같은 설정을 쓰려면** 앱이 매번 해당 프로젝트 폴더에서 서버를 새로 시작하는지 확인하고 인자 3과 4를 생략하세요. 서버가 실행된 뒤 탭을 바꾸거나 터미널에서 폴더를 옮겨도 대상은 그대로입니다. 다른 프로젝트로 옮길 때는 새로 연결하세요. 같은 기록에 서버를 중복 등록할 필요는 없습니다.
 
 `--json`은 넣지 마세요. 1.x에서 전환한다면 `--with-ast`와 허용 목록의 `aapb_ast_search`를 지우세요. 설정을 저장한 후 연결을 다시 시작하세요.
+
+**서버를 2.2.0으로 바꾸시나요?** 같은 인자로 서버에 다시 연결하세요. 예전에는 한 파일에서 12줄이 일치하면 12개 항목을 받았지만, 이제는 발췌문 하나와 일치한 줄 수 12를 받습니다. 앱이 일치한 줄을 하나씩 수집한다면 매 페이지 요청에 `"view":"results"`를 넣으세요. 업그레이드 전에 [계속 제공되는 검사 통계](record-responses.ko.md#mcp-경량-응답)도 확인하세요.
 
 <details>
 <summary>터미널에서 서버 시작을 확인하려면</summary>
@@ -82,13 +86,21 @@ node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
 
 ### 검색 결과 보기 방식 고르기
 
-`aapb_search`는 CLI의 JSON 출력과 마찬가지로 기본적으로 일치한 줄마다 항목 하나를 보여 줍니다(`"view":"results"`). 2.1 서버에서 CLI 일반 출력처럼 파일별로 보려면 다음과 같이 요청하세요.
+`aapb_search`의 기본 검색 결과는 2.2.0에서 파일마다 한 항목, 2.1에서 일치한 줄마다 한 항목입니다. 어느 버전에서든 한 페이지에 최대 세 파일씩 보려면 다음 인자를 쓰세요.
 
 ```json
 {"query":"CSV","scope":"working","view":"files","maxResults":3}
 ```
 
 `results`의 각 항목에는 처음 일치한 줄과 그 파일에서 일치한 줄 수(`matchCount`)가 나옵니다. 최상위 `fileCount`와 `matchCount`는 전체 페이지에서 일치한 파일 수와 줄 수입니다. `page.nextCursor`에 값이 있으면 같은 요청에 그 값을 `cursor`로 추가해 다음 파일을 최대 세 개까지 보세요. 보기 방식을 바꿀 때는 커서를 빼고 새로 요청하세요. 서버에서 `files`를 선택할 수 없다면 도구 폴더의 설치 버전을 확인하세요.
+
+2.2.0에서 같은 파일에 일치한 줄이 더 있으면 `moreLines`로 줄 번호를 확인하세요. 해당 파일의 일치한 줄 수가 8을 넘으면 일부 줄 번호는 생략됩니다. 각 줄을 보려면 결과에 나온 파일 경로로 새로 검색하세요. 예를 들어 `knowledge/export.md`라면 다음과 같이 `aapb_search`를 다시 호출합니다.
+
+```json
+{"query":"CSV","scope":"working","path":"knowledge/export.md","view":"results"}
+```
+
+필요하면 `page.nextCursor`로 이어 보고 `aapb_read`로 결정의 앞뒤 문맥을 확인하세요. CURRENT.md에 해당 결정으로 가는 링크가 있다면 바로 원문을 읽으세요.
 
 ## 작업 공간 요청
 

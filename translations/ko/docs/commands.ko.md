@@ -19,7 +19,7 @@ npm install -g ai-agent-playbook
 aapb --version
 ```
 
-이 문서는 2.1 기준입니다. 2.0.x가 표시되면 GUIDE.md와 파일별 요약을 사용하기 전에 [버전별 안내](versions/README.ko.md)를 확인하세요. 실습하려면 [빠른 시작](quick-start.ko.md)을, 1.x를 사용 중이라면 [업그레이드 안내](lifecycle.ko.md)를 읽어 보세요. 소스에서 실행하려면 저장소 루트에서 `aapb` 대신 `node bin/aapb.mjs`를 쓰고 프로젝트 경로를 지정하세요.
+이 CLI 명령은 2.1과 2.2.0에서 쓸 수 있습니다. 2.0.x가 표시되면 GUIDE.md와 파일별 요약을 사용하기 전에 [버전별 안내](versions/README.ko.md)를 확인하세요. 실습하려면 [빠른 시작](quick-start.ko.md)을, 1.x를 사용 중이라면 [업그레이드 안내](lifecycle.ko.md)를 읽어 보세요. 소스에서 실행하려면 저장소 루트에서 `aapb` 대신 `node bin/aapb.mjs`를 쓰고 프로젝트 경로를 지정하세요.
 
 ## bootstrap으로 프로젝트 기록 만들기
 
@@ -135,7 +135,7 @@ aapb records search --query "CSV" --path archive
 - 작업 이력은 두 번째 명령으로 지정된 일지 폴더에서 찾으세요. 위치를 모르면 `--scope working`으로 CURRENT.md와 지식 문서, 작업 일지를 함께 검색하세요.
 - 계획, 메모, 보고서, 과거 기록은 `archive` 자리에 실제 경로를 지정하세요. 범위와 경로를 모두 빼면 검색 가능한 텍스트 기록 전체에서 찾습니다. CSV 파일, 이미지, 압축 파일은 일지의 링크나 해당 폴더에서 직접 확인하세요.
 
-**일반 출력은 파일별로 요약합니다**(`--view files`). 파일마다 처음 일치한 줄을 보여 주고 여러 줄이 일치하면 줄 수도 표시합니다. 줄마다 결과를 보려면 `--view results`를 쓰세요. JSON과 MCP의 기본값은 `results`입니다. `--json`을 붙여도 파일별로 보려면 `--view files`를 함께 지정하세요.
+**일반 출력은 파일별로 요약합니다**(`--view files`). 파일마다 처음 일치한 줄을 보여 주고 여러 줄이 일치하면 줄 수도 표시합니다. 줄마다 결과를 보려면 `--view results`를 쓰세요. CLI JSON의 기본값은 `results`입니다. `--json`을 붙여도 파일별로 보려면 `--view files`를 함께 지정하세요.
 
 ```sh
 aapb records search --query "CSV" --scope working --view results
@@ -262,6 +262,8 @@ aapb bootstrap --kind workspace --repo-path apps/web --repo-path services/api --
 ## 선택형 MCP
 
 [MCP 설정](mcp-permission-model.ko.md)에 따라 도구 폴더 한 곳에 AAPB, SDK, Zod를 함께 설치하고 앱을 그 실행 파일에 연결하세요. 앱은 표준 입출력으로 `aapb_status`, `aapb_read`, `aapb_search`, `aapb_validate`를 호출합니다. 서버는 시작할 때 한 프로젝트에 연결하며 `--json`을 받지 않습니다.
+
+[2.2.0](versions/2.2.0.ko.md)에서도 서버 실행 명령은 `aapb mcp`입니다. 검색 결과는 기본적으로 파일마다 한 항목씩 표시하고, 완료한 검사의 통계는 요약합니다. 앱이 일치한 줄마다 항목 하나를 받아야 한다면 `"view":"results"`를 명시하세요. CLI JSON의 기본값은 계속 줄별 보기입니다.
 
 ## 명령 문법과 프로젝트 선택
 

@@ -2,19 +2,24 @@
 
 ## Before editing
 
-- Confirm the target and local instructions. In Git, check the root, branch and working changes. Preserve user edits and worktrees. Records alone need no Git setup.
-- In an AAPB workspace, select a registered member before editing code. Shared notes and neighboring folders do not select a repository or authorize changes.
-- Check the project's tools, configuration and code against accepted requirements. Follow existing contracts. Before changing a boundary, check callers, ownership and compatibility.
+1. Confirm the project and read its local instructions. In Git, check the repository root, branch and working changes. Preserve existing edits and worktrees. You can keep records outside Git.
+2. In a workspace, select a registered member before editing code. Shared notes and nearby directories don't identify the target or grant permission to change it.
+3. Check the code, configuration and tools against accepted requirements. Review callers, ownership and compatibility before changing an interface.
 
-## Project records
+## Using earlier work
 
-- When prior work matters, start with `.ai-agent-playbook/CURRENT.md` and follow relevant links. Open `.ai-agent-playbook/GUIDE.md` only when choosing where to save material.
-- If links are missing or stale, look across `knowledge/` for rules, in the configured worklogs for history or use `--scope working` for both. Check adoption, replacements and actual behavior. Report conflicts that the evidence cannot resolve.
-- Save evidence first. Record dated checks in worklogs and reusable decisions with scope and sources in knowledge. Preserve older and local-only records. For questions or unchanged work, leave records alone unless asked.
-- Keep drafts separate and verify their claims. Give one writer each shared file. Reread CURRENT.md before updating the goal, constraints, verified state, evidence links and next check. Preserve other edits.
+- Start with `.ai-agent-playbook/CURRENT.md` when prior work matters. Follow the links relevant to the task.
+- If a link is stale or missing, search `knowledge/` for decisions and the configured work logs for history. Use `--scope working` to search both along with the current note.
+- Check whether a decision was approved or replaced. Compare it with the implementation and report any conflict you can't resolve.
+
+## Updating records
+
+- For questions or unchanged work, leave records alone unless asked. Use `.ai-agent-playbook/GUIDE.md` when choosing a location.
+- Save dated checks in a work log first. Document reusable decisions in `knowledge/` with scope and sources. Keep drafts separate until verified. Preserve old and private records.
+- Assign one editor to each shared file. Reread `CURRENT.md` before saving and keep other edits. Include the goal, constraints, verified results, evidence links and next check.
 
 ## Delivery
 
-- Complete authorized work through verification. Ask about decisions that change the objective or need approval. Continue independent work.
-- Run required checks and test the affected behavior. Report commands, results and untested cases. Distinguish simulations from live runs.
-- Follow project Git and publication rules within the user's authorization. Review staged changes and keep sensitive or local-only files out of public artifacts.
+Complete authorized work and verify the affected behavior. Ask when a decision changes the objective or needs approval. Continue independent tasks while waiting.
+
+Report checks, results and untested cases. Identify simulations separately from live runs. Follow the project's Git and release process within the user's authorization. Inspect staged changes and keep sensitive or local files out of public artifacts.

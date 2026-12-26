@@ -1,36 +1,44 @@
 {{metadata}}
 # {{title}}
 
-Status: draft; verification unrun. Complete this editable record from observed work and its sources.
+Status: draft
+
+Replace these prompts with the results of your work.
 
 ## Background
 
-Describe the request, affected scope, and relevant prior state. Preserve supplied terminology and exact values; identify the source for each factual statement.
+What did the user request? Note the scope, prior state and source of the request.
 
 ## Problem
 
-Record the observed behavior and intended behavior separately. Include the concrete trigger or reproduction steps when available; otherwise mark them as unknown.
+Describe the expected behavior and what happened. Add reproduction steps or mark the trigger as unknown.
 
 ## Decision
 
-Decision status: pending. Add the selected approach, rationale, alternatives considered, and approval evidence when available. Label proposals as proposals.
+Decision status: pending
+
+Record the options, the chosen approach and why it was approved. Link to the approval or label the proposal as open.
 
 ## Changes
 
-Outcome: unknown. Record the actual changes, affected files or components, and resulting behavior. Separate completed changes from proposed or unfinished work, and link the evidence for each reported result.
+Outcome: unknown
+
+List the actual changes, files affected and resulting behavior. Separate unfinished work and link to evidence for each completed change.
 
 ## Evidence
 
-Add exact source locators and relevant excerpts. Copy commands, identifiers, versions, numbers, and unknown states without paraphrasing them; keep interpretation separate from observations.
+Cite a file, line or document for each claim. Keep relevant excerpts, commands, identifiers, versions, numbers and unknowns intact. Label any interpretation.
 
 ## Verification
 
-Verification status: unrun. Record the exact command or check, its observed result, and the scope it covers. Distinguish configuration, loading, invocation, and application behavior; label untested scope.
+Verification status: unrun
+
+Record the command, environment, observed result and scope. Identify which stages you checked (configuration, loading, invocation or application behavior) and what remains untested.
 
 ## Unknown
 
-Record specific open questions, remaining risks, and missing evidence. State what would resolve each unknown.
+List unresolved questions, risks and missing evidence. Say how to resolve each one.
 
 ## Next action
 
-Review the source material, complete the factual sections, and select the next concrete action based on the remaining unknowns. Update this editable record with actual results.
+Name the next task and the result that would let the work proceed.

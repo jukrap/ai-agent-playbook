@@ -2,26 +2,28 @@
 
 [All guides](README.md) · [Korean](../translations/ko/docs/mcp-permission-model.ko.md)
 
-**Want your agent to find a decision in your records?** An MCP connection gives the app four read-only tools. For example, ask it to read CURRENT.md and find the last check on CSV exports. If opening the files or using the [CLI](commands.md) is enough, skip this setup.
+Connect AAPB to an MCP client to inspect, read, search and validate project records. The stdio server provides four read-only tools. You can also work with the records directly or through the [CLI](commands.md).
 
-[Install](#install-in-one-place) · [Connect your app](#configure-the-host) · [Test the connection](#confirm-actual-loading-and-behavior) · [Troubleshooting](#writing-and-troubleshooting)
+[Install](#install-in-one-place) · [Connect](#configure-the-host) · [Verify](#test-the-connection) · [Permissions](#read-boundary-and-output) · [Troubleshoot](#troubleshooting)
 
 ## Before connecting
 
-In your **project folder**, check which records the app should see. Note the first line of CURRENT.md for comparison after setup.
+Check the absolute path of your project in the terminal. Run these commands there and keep the `sha256` value and a distinctive passage from `CURRENT.md` for comparison.
 
 ```sh
 aapb records status --json
-aapb records read
+aapb records read --json
 ```
 
-If the project has no records yet, follow the [quick start](quick-start.md). Installing the CLI or running bootstrap does not register an MCP server in your app.
+If the project has no records, follow the [quick start](quick-start.md). Configure the app separately after installing the CLI and running bootstrap.
 
 ## Install in one place
 
-Use a supported Node.js LTS release. The CLI runs on Node.js 18, but the MCP dependency tree tested for 2.2.0 includes `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later.
+Use a supported Node.js LTS release. The CLI requires Node.js 18 or later. The MCP dependencies tested for 2.2.0 include `@hono/node-server` 2.2.0, which requires Node.js 22.12.0 or later.
 
-Choose an **empty tools folder outside the project**. Its location must stay stable because your app will start the server from there. Run these commands in that folder, even if you already have a global CLI. Download `ai-agent-playbook-2.2.0.tgz` and `SHA256SUMS.txt` from the [2.2.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0) into this folder and verify the archive’s SHA-256 before installing.
+Create a tools folder outside the project at a path you can keep. Download `ai-agent-playbook-2.2.0.tgz` and `SHA256SUMS.txt` into that folder. Compare the archive's SHA-256 with the entry in the checksum file before installing. [AAPB 2.2.0 release](https://github.com/jukrap/ai-agent-playbook/releases/tag/v2.2.0)
+
+From the tools folder, run the following commands even if the global CLI is already installed. Skip `npm init -y` if the folder has a package.json.
 
 ```sh
 node --version
@@ -30,11 +32,11 @@ npm install --ignore-scripts --save-exact ./ai-agent-playbook-2.2.0.tgz "@modelc
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs --version
 ```
 
-Check that the last command prints `2.2.0`. The global `aapb` command can point to another installation. If the tools folder already has a package.json, skip `npm init -y`.
+The last command should print `2.2.0`. It identifies this local installation, while a global `aapb` can resolve to a different one.
 
-**Need the 2.1 response contract?** In a separate folder, replace `./ai-agent-playbook-2.2.0.tgz` with `ai-agent-playbook@2.1.0` in the install command. Using `@2` can select a later release. See the [2.2.0 changes and recovery steps](versions/2.2.0.md).
+To retain the 2.1 response format, run the install command in a separate tools folder with `ai-agent-playbook@2.1.0` in place of the archive path. The `@2` range can select a later release. See the [2.2.0 changes and recovery steps](versions/2.2.0.md).
 
-Still in the tools folder, print the two absolute paths you will need.
+Run both commands below to get the executable paths for your app.
 
 ```sh
 node -p "process.execPath"
@@ -43,96 +45,104 @@ node -p "require.resolve('./node_modules/ai-agent-playbook/bin/aapb.mjs')"
 
 ## Configure the host
 
-Add one **stdio** server in your app's MCP settings. Enter each argument separately, even if a path contains spaces.
+Add a stdio server in the app's MCP settings. Enter the arguments separately, with each path occupying one argument even if it contains spaces.
 
 | Field | Value |
 | --- | --- |
-| Command | First path above, the Node executable |
-| Argument 1 | Second path above, ending in `bin/aapb.mjs` |
+| Command | The absolute Node executable path from the first command |
+| Argument 1 | The absolute `bin/aapb.mjs` path from the second command |
 | Argument 2 | `mcp` |
 | Argument 3 | `--project` |
-| Argument 4 | Absolute path to your **project folder** |
+| Argument 4 | The absolute path to the project folder |
 
-**Using one registration across projects?** If the app starts a fresh server in each project's folder, omit arguments 3 and 4. The server keeps its startup directory for its lifetime. Switching tabs or changing the terminal directory does not change the target. Start a new connection for a different project and avoid duplicate registrations for the same records.
+Omit arguments 3 and 4 only if the app starts a fresh server in each project's directory. The server resolves its target on startup. Changing a tab or terminal directory leaves the current target in use. Reconnect when you switch projects.
 
-Leave out `--json`. When upgrading from 1.x, remove `--with-ast` and the `aapb_ast_search` permission. Restart the connection after saving.
+Leave out `--json`. When moving from 1.x, remove `--with-ast` and any allowlist entry for `aapb_ast_search`. Save the configuration and restart the connection.
 
-**Upgrading the server to 2.2.0?** Keep the same arguments and reconnect. A search that used to return 12 lines from one file now returns one excerpt and the count 12. If your client collects individual lines, send `"view":"results"` on every page. Check [which scan statistics remain](record-responses.md#compact-mcp-responses) before upgrading.
+### Upgrading to 2.2.0
 
-<details>
-<summary>Check startup manually</summary>
+Keep the same startup arguments and reconnect. The default search now returns one item per matching file, with a match count and the first excerpt. If your client consumes individual lines, pass `"view":"results"` on every page. Restart searches without old cursors. Review [which scan statistics are returned](record-responses.md#compact-mcp-responses) before upgrading clients that use them.
 
-From the tools folder, replace `<project>` with your absolute project path. The first command should find the same records as the earlier check. The second waits silently for an MCP client. Stop it with Ctrl+C before connecting your app.
+### Check startup from a terminal
+
+From the tools folder, replace `<project>` with the absolute project path. The first command should find the same records you checked earlier. The second waits silently for an MCP client. Stop it with Ctrl+C before connecting the app.
 
 ```sh
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs records status --project "<project>" --json
 node ./node_modules/ai-agent-playbook/bin/aapb.mjs mcp --project "<project>"
 ```
 
-</details>
+<a name="confirm-actual-loading-and-behavior"></a>
 
-## Confirm actual loading and behavior
+## Test the connection
 
-Ask your app to call `aapb_read` and quote the first line. **Compare it with the project you checked earlier.** If they differ, check the startup path and workspace before trusting search results.
+1. Check the absolute `--project` path in the app's server settings. In a workspace, check which [record source](workspaces.md) you want. Both the CLI and MCP default to shared records.
+2. Call `aapb_read` with `{"path":"CURRENT.md"}`. For a member's own records, use the same member on both sides, for example `--record-source repo:web` in the CLI and `"recordSource":"repo:web"` in the request.
+3. Compare `sha256` and the passage in `content` with the CLI output. If they differ, check the server path, source and any recent edits before continuing.
 
-| Tool | What to check | Example input |
+The first line often comes from a template. Even identical file hashes can't tell two copies of a project apart.
+
+| Tool | Result to check | Example arguments |
 | --- | --- | --- |
-| `aapb_status` | Layout, entrypoint and record count | `{}` |
-| `aapb_read` | Contents of the current handoff | `{"path":"CURRENT.md"}` |
-| `aapb_search` | A phrase in your records | `{"query":"CSV","scope":"working"}` |
-| `aapb_validate` | JSON, links and managed files | `{}` |
+| `aapb_status` | Record folder, layout, entrypoint and record count | `{}` |
+| `aapb_read` | Text from the selected record | `{"path":"CURRENT.md"}` |
+| `aapb_search` | Records containing a known phrase | `{"query":"login","scope":"working"}` |
+| `aapb_validate` | Issues with JSON, links or managed files | `{}` |
 
-Replace `CSV` with text you know appears in CURRENT.md. Unknown fields are rejected. Validation reports `runtimeVerified: false` because it does not run your application. Check the issue count, warnings and scan completeness together.
+Replace `login` with text you see in CURRENT.md. The tool schema rejects unknown arguments. For validation, read the issue count, warnings and `scan.complete` together. `runtimeVerified: false` indicates that the result covers record checks. Application behavior is outside that scope.
 
 ### Choose how to search
 
-`aapb_search` defaults to one item per matching file in 2.2.0 and one per matching line in 2.1. To request up to three files per page on either version, use these arguments.
+To get up to three matching files per page in 2.1 or 2.2.0, call `aapb_search` with these arguments.
 
 ```json
-{"query":"CSV","scope":"working","view":"files","maxResults":3}
+{"query":"login","scope":"working","view":"files","maxResults":3}
 ```
 
-Each item in `results` shows the first matching line and the file's `matchCount`. Across pages, `fileCount` counts matching files and `matchCount` counts matching lines. If `page.nextCursor` has a value, pass it as `cursor` on the same request for up to three more files. Start without a cursor when changing views. If `files` is missing from the server's schema, check the version in the tools folder.
+Each item in `results` gives the first matching line and the number of matching lines in that file (`matchCount`). The top-level `fileCount` and `matchCount` count matching files and lines across pages. Continue by adding `page.nextCursor` as `cursor` to the same request. Start a new search without the cursor when changing views. If the server schema lacks `files`, check the version installed in the tools folder.
 
-In 2.2.0, `moreLines` points to other matches in the same file. If the file’s count exceeds eight, some line numbers are missing. To see individual lines, start a new search on the returned path. For example, if the file is `knowledge/export.md`, call `aapb_search` again.
+In 2.2.0, `moreLines` lists additional locations in the same file. A file with more than eight matching lines shows the first four and last four locations. To inspect all matches, start a new line search using the returned path, for example `knowledge/decisions/authentication.md` from the [login example](../examples/continuity/README.md#try-the-records-locally).
 
 ```json
-{"query":"CSV","scope":"working","path":"knowledge/export.md","view":"results"}
+{"query":"login","scope":"working","path":"knowledge/decisions/authentication.md","view":"results"}
 ```
 
-Follow `page.nextCursor` as needed, then use `aapb_read` to verify the decision in context. If CURRENT.md already links to the decision, read it directly.
+Continue with `page.nextCursor` as needed. Use `aapb_read` to check the surrounding text. If CURRENT.md already links to the decision, open the linked file directly.
 
 ## Workspace requests
 
-In a [workspace](workspaces.md), `recordSource` selects the records to read. `repo` filters matches within those records. These examples assume a registered member named `web`.
+In a [workspace](workspaces.md), `recordSource` selects the records to read and `repo` filters matches there. The examples assume a registered member named `web`.
 
 | Task | Tool | Arguments |
 | --- | --- | --- |
 | List members | `aapb_status` | `{"view":"repositories","pageSize":10}` |
-| Read an existing local file | `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` |
-| Find web decisions in shared knowledge | `aapb_search` | `{"recordSource":"workspace","query":"CSV","path":"knowledge","repo":"web","kind":"knowledge"}` |
-| Search one month of [worklogs](durable-records.md) | `aapb_search` | `{"query":"CSV","kind":"worklog","month":"2026-09"}` |
+| Read the member's existing local record | `aapb_read` | `{"recordSource":"repo:web","path":"CURRENT.md"}` |
+| Search shared knowledge for web decisions | `aapb_search` | `{"recordSource":"workspace","query":"login","path":"knowledge","repo":"web","kind":"knowledge"}` |
+| Search one month of [worklogs](durable-records.md) | `aapb_search` | `{"query":"login","kind":"worklog","month":"2026-09"}` |
 | Validate shared records | `aapb_validate` | `{"recordSource":"workspace"}` |
 
-Choose `current`, `knowledge`, `worklog` or `other` for `kind`. The optional `"scope":"working"` limits search to CURRENT.md, knowledge and one worklog directory. Omit it for broader results. Within this scope, `path` must fall inside the returned `roots`. Older servers may lack `scope`, so check the tool's input schema.
+Choose `current`, `knowledge`, `worklog` or `other` for `kind`. The optional `"scope":"working"` limits search to the root CURRENT.md, the knowledge folder and one worklog folder. With this option, `path` must fall within the returned `roots`. For a wider search, omit `scope`. Check the input schema on older servers.
 
-This filter cannot hide private files, narrow validation or decide which of two conflicting records is correct.
+These options filter search only. Validation checks the selected record source, and the server's read permissions apply across it. For conflicting records, verify the decision against its sources.
 
 ## Read boundary and output
 
-- Supply paths relative to the selected record folder. For `.ai-agent-playbook/CURRENT.md`, pass `{"path":"CURRENT.md"}` or simply `{}`. Copy other paths from status or search.
-- Reads stay inside the startup project or registered workspace source. Absolute paths, links, junctions and unsuitable text can produce an error or a warning about skipped files.
-- `"view":"files"` groups text matches. It cannot list attachments or read images, CSV files or archives. Follow links in the worklog to inspect those files with an authorized app.
-- Content defaults to 12,000 UTF-16 units. Long results include a cursor for the next page. Repeat the same source and filters. The complete MCP result has a separate 256 KiB UTF-8 limit including text, structured content and metadata, excluding the JSON-RPC envelope. See [response limits](record-responses.md).
+- A path is relative to the selected record folder. Read `.ai-agent-playbook/CURRENT.md` with `{"path":"CURRENT.md"}` or `{}`. For other files, copy the path from status or search.
+- The startup project and registered workspace sources define the available records. AAPB rejects absolute and parent-relative paths, symbolic links and junctions. An unsafe or unreadable entry can produce an error or a warning when skipped.
+- Review [warnings and errors](record-responses.md) before sharing results. They can include absolute paths on the server.
+- Search filters and exclusions can hide files that a client can still read by path. Keep sensitive material outside the record sources you expose to the client.
+- `"view":"files"` groups text matches by file. Open attachments such as images, CSVs and archives with an authorized app using links from your records.
+- The default content limit is 12,000 UTF-16 units. Use the returned cursor to continue with the same source and filters. The full MCP result has a separate 256 KiB UTF-8 limit for text, structured data and metadata, excluding the JSON-RPC envelope. See [response fields and limits](record-responses.md).
+- Use an authorized editor or the [CLI](commands.md) to change records or membership. The MCP tools are read-only. The app can have separate filesystem permissions.
 
-## Writing and troubleshooting
+<a name="writing-and-troubleshooting"></a>
 
-Edit records with an authorized editor or [CLI](commands.md). The four tools cannot change files or membership. Your app may have separate filesystem permissions.
+## Troubleshooting
 
-| Symptom | Next step |
+| Symptom | Check or action |
 | --- | --- |
-| Missing SDK or Zod | Check that argument 1 points to the tools folder, then check the Node version the app uses. |
-| Missing or unrelated records | Check the project directory, membership and record source with the same executable. |
-| Unknown argument or stale tool list | Restart the connection and check the schema in a new session. |
-| More pages | Continue with the same view and filters. Restart the query if files changed. |
-| `scan.complete` is false | Check `warnings` or request `"view":"warnings"` without a cursor. If a traversal limit was exceeded, narrow the search with `path` or `scope`. Pagination alone cannot recover skipped records. |
+| Missing SDK or Zod | Confirm argument 1 points to the installation in the tools folder and check the Node version the app uses. |
+| Missing or unrelated records | Use the same executable to check the project directory, registered membership and record source. |
+| Unknown argument or stale tool list | Reconnect and inspect the tool schema in a new session. |
+| More pages | Continue with the same view and filters. Start again if the files changed. |
+| `scan.complete` is false | Check `warnings` or request `"view":"warnings"` without a cursor. If the search hit a traversal limit, narrow it with `path` or `scope`. Continuation only pages through the results already found. |

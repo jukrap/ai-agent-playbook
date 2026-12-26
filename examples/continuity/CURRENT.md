@@ -1,9 +1,9 @@
-# DL-41 · Stale download link
+# Stale download link
 
-D-8 requires 404 for missing files and other teams’ files. The API blocked access. `web/src/download.js` drops the link only on 403. Handle 404 too.
+The API returned 404 per [decision D-8](knowledge/attachment.md). Fix `web/src/download.js` to hide the link on 404 as well as 403.
 
-**R17 pending.** Stay signed in. Revoke team access. Click the link in the open tab. Expect 404, link removal and the missing-file message.
+**Browser test R17 pending.** Revoke access with the tab open. Click the link. Check for 404, link removal and the missing-file message.
 
-Q38 · Friday test canceled. Reschedule with QA. No release without approval.
+Friday's test was canceled. Reschedule with QA (Q38). No release without approval.
 
-[Contract](knowledge/attachment.md) · [Reproduction](worklogs/2026-12/trace.md)
+[Cache test](worklogs/2026-12/trace.md)

@@ -1,24 +1,22 @@
 # AGENTS.md
 
-AAPB maintains project records in portable files. Keep the workflow independent of any particular editor or agent.
+AAPB keeps project records in portable files. Keep the workflow usable across editors and agents.
 
-## Working rules
+## Before editing
 
-- Read `docs/maintenance.md` before adding, moving or renaming content. Confirm the target repository, branch and working changes. Preserve existing user edits and worktrees.
-- Keep project instructions in `templates/agents`, current-state templates in `templates/project-playbook` and record examples in `examples/`. Never use real project records as public examples.
-- Keep personal paths, company names, credentials, internal URLs, branch names and PR numbers out of public documentation.
-- Update Korean translations in the same change as their English sources. Check behavior, paths and examples in both languages.
-- Use Conventional Commits with type and scope for commits and PRs. Write in the user's or repository's working language. Include a body and actual verification for nontrivial changes. Treat staging, publication and local installation as separate actions.
+1. Read `docs/maintenance.md` before adding, moving or renaming content. Confirm the repository root, branch and working changes. Preserve user edits and existing worktrees.
+2. For tasks that depend on prior work, start with `CURRENT.md`. Follow relevant evidence and verify historical claims against the working tree. In a workspace, use only registered members and confirm the record source.
+3. Keep project instructions in `templates/agents`, current-state templates in `templates/project-playbook` and fictional examples in `examples/`. Never publish real project records as examples.
 
-## Project records
+## Documentation and records
 
-- When prior work matters, read CURRENT.md and relevant evidence. Check the working tree before relying on a historical claim. In a workspace, operate only on registered members and confirm the intended record source.
-- Keep one writer for shared state. Save evidence first, reread before updating and preserve other edits. For questions or unchanged work, leave records untouched unless asked.
-- Keep migration explicit. Preview changes, preserve editable files and test rollback on disposable copies. Never alter installed 1.x skills as a side effect of updating records.
+- Update English sources and Korean translations together. Check behavior, paths and examples in both languages. Exclude personal paths, company names, credentials, internal URLs, branch names and PR numbers from public docs.
+- Give shared state one writer. Save evidence first and reread the current note before editing it. Keep other edits intact. For questions or unchanged work, leave records alone unless asked.
+- Make migrations explicit. Preview changes, preserve editable files and test rollback on disposable copies. Updating records must leave installed 1.x skills unchanged.
 
 ## Verification
 
-After edits, run these PowerShell checks from the checkout. The skill helpers check for retired content and preview a no-op. They do not install or synchronize anything.
+Run the following PowerShell checks from the checkout after edits. The skill helpers detect retired content and preview a no-op. They never install or synchronize anything.
 
 ```powershell
 .\scripts\validate-skills.ps1
@@ -26,4 +24,8 @@ After edits, run these PowerShell checks from the checkout. The skill helpers ch
 .\scripts\sync-skills.ps1 -WhatIf
 ```
 
-For integrated changes, also run `npm run check`, `npm run typecheck`, `npm test` and `npm run validate:all`. Report the checks performed and any untested behavior.
+For integrated changes, also run `npm run check`, `npm run typecheck`, `npm test` and `npm run validate:all`. Report the checks you ran and any behavior you couldn't verify.
+
+## Delivery
+
+Use Conventional Commits with a type and scope for commits and PRs. Write in the user's or repository's working language. Include a body and actual verification results for nontrivial changes. Treat staging, publication and local installation as separate actions.

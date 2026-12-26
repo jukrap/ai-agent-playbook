@@ -1,38 +1,44 @@
 {{metadata}}
 # {{title}}
 
-Status: draft; unverified. Review the sources and applicability before relying on this editable record as current guidance.
+Status: draft
+
+Check the sources and scope before treating this record as guidance.
 
 ## Current rule
 
-Rule status: proposed; awaiting evidence and review. State the rule or decision and define its terms using the source vocabulary. Identify which statements are accepted guidance and which remain proposals. Preserve literal commands, identifiers, versions, numerical values, and unknown states.
+Rule status: proposed, awaiting review
+
+State the decision and define terms using the source vocabulary. Distinguish accepted guidance from proposals. Preserve exact commands, identifiers, versions, values and unknowns.
 
 ## Applicability & exceptions
 
-Scope: to be established. Specify the environments, versions, preconditions, and cases covered by the rule. Record exceptions, counterexamples, and conditions that require a different decision; support each boundary with evidence.
+List the environments, versions and preconditions the rule covers. Cite evidence for exceptions and counterexamples. Explain when a different approach is necessary.
 
 ## Background and question
 
-Explain the original problem, why this rule is needed, and the rationale for the decision. Link the originating request or decision record so readers can distinguish that context from the rule's current applicability.
+Link the original request. Describe the problem, the alternatives and the reason for the proposed or accepted decision.
 
 ## Evidence and checked date
 
-Sources: pending. Add precise source links or locators and relevant excerpts; distinguish source statements from interpretation.
+Last checked: unknown
 
-Last checked: unknown. Record the actual date in YYYY-MM-DD format when each source was checked, together with its version or revision. The metadata field `createdAt` records drafting time; source checking requires separate evidence.
+For each source, record the link or file location, revision and date you checked it (YYYY-MM-DD). Separate quotes from interpretation. `createdAt` is the time this draft was created.
 
 ## Verification
 
-Verification status: unverified. Document exact checks, observed results, and the environments tested. Distinguish configuration, loading, invocation, and application behavior; identify conditions still untested before extending the rule to them.
+Verification status: unverified
+
+Record the checks, environments and results. Identify what you confirmed about configuration, loading, invocation and application behavior. Mark any gaps.
 
 ## Unknown
 
-Record unresolved questions, conflicting evidence, and what would confirm, narrow, or invalidate the proposed rule.
+What evidence is missing or contradictory? What would change the decision?
 
 ## Change history
 
-History status: pending the first reviewed rule. For each reviewed revision, record its date, the previous and current rule, and the reason for the change. Add a relative Markdown link to the supporting worklog or decision record. Preserve earlier entries so the current guidance can be traced to its evidence.
+For each revision, give the date, previous and current rule and reason for the change. Add a relative Markdown link to the supporting worklog or decision. Preserve earlier entries.
 
 ## Next action
 
-Select the next source check, verification, or review needed to resolve an unknown. Revise the rule and its linked change history when the evidence supports a change.
+Describe the next check or review. Update the rule and history when the evidence warrants a change.

@@ -5,7 +5,7 @@ AAPB keeps project records in portable files. Keep the workflow usable across ed
 ## Before editing
 
 1. Read `docs/maintenance.md` before adding, moving or renaming content. Confirm the repository root, branch and working changes. Preserve user edits and existing worktrees.
-2. For tasks that depend on prior work, start with `CURRENT.md`. Follow relevant evidence and verify historical claims against the working tree. In a workspace, use only registered members and confirm the record source.
+2. For tasks that depend on prior work, start with `.ai-agent-playbook/CURRENT.md`. Follow relevant evidence and verify historical claims against the working tree. In a workspace, use only registered members and confirm the record source.
 3. Keep project instructions in `templates/agents`, current-state templates in `templates/project-playbook` and fictional examples in `examples/`. Never publish real project records as examples.
 
 ## Documentation and records
